@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **`sofya` web provider.** Web search that returns page content, plus page and document fetch, through one `SOFYA_API_KEY`; opt-in via `[web] provider = "sofya"`, no new dependency.
+
 ## [0.13.3] - 2026-11-16
 
 ### Fixed
