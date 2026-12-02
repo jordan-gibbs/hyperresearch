@@ -49,9 +49,11 @@ mcp = ["mcp>=1.6,<2"]
 parallel = ["mcp>=1.8,<2"]
 exa = ["exa-py>=2.0.0"]
 tavily = ["tavily-python>=0.3"]
+webrouter = ["webrouter>=0.17.0"]
 watch = ["watchdog>=4.0"]
-all = ["hyperresearch[crawl4ai,mcp,parallel,exa,tavily,watch]"]
+all = ["hyperresearch[crawl4ai,mcp,parallel,exa,tavily,webrouter,watch]"]
 dev = [
+    "hyperresearch[webrouter]",
     "pytest>=7.4",
     "pytest-cov>=4.1",
     "ruff>=0.3",

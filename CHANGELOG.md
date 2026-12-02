@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Optional WebRouter provider for keyless web search with fallback and extraction of a selected page. Install with `pip install "hyperresearch[webrouter]"`.
+
 ## [0.13.3] - 2026-11-16
 
 ### Fixed

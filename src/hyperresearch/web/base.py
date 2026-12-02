@@ -236,6 +236,16 @@ def get_provider(
 
         return SerplyProvider()
 
+    if name == "webrouter":
+        try:
+            from hyperresearch.web.webrouter_provider import WebRouterProvider
+        except ModuleNotFoundError as exc:
+            if exc.name != "web_router":
+                raise
+            raise ImportError('webrouter provider requires: pip install "hyperresearch[webrouter]"') from exc
+
+        return WebRouterProvider()
+
     if name == "keenable":
         from hyperresearch.web.keenable_provider import KeenableProvider
 
@@ -243,5 +253,5 @@ def get_provider(
 
     raise ValueError(
         f"Unknown web provider: {name!r}. "
-        "Available: builtin, crawl4ai, exa, tavily, parallel, serply, keenable"
+        "Available: builtin, crawl4ai, exa, tavily, parallel, serply, keenable, webrouter"
     )
