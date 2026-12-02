@@ -136,6 +136,12 @@ What is different on Codex:
 - **Tool locks are instructions, not enforcement.** Codex custom agents have no per-agent tool allowlist. The patcher and polish auditor are told to make surgical edits only, but nothing stops them from doing more.
 - **A Stop hook guards the pipeline.** `hyperresearch run stop-gate` blocks the session from ending while the newest run is mid-pipeline, so Codex cannot quietly answer inline and stop. Codex runs a project's hooks only after you trust them.
 
+### Community ports
+
+Other people maintain ports of the pipeline to other agent runtimes. They live in their own repositories, and their maintainers keep them in sync with upstream, so file issues about them there.
+
+- **[Meta Muse](https://github.com/vanceingalls/hyperresearch-muse)** by [@vanceingalls](https://github.com/vanceingalls). A self-contained skill folder that runs server-side in Muse, so runs work from mobile. Muse skills cannot ship the CLI, SQLite vault or Stop hook, so it keeps state in a JSON manifest and a shared notes folder instead.
+
 ---
 
 ## The 16-step research pipeline
