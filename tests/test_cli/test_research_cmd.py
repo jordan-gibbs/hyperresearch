@@ -106,3 +106,25 @@ def test_research_threads_fetch_settings_and_gates(vault_dir: Path, monkeypatch)
     assert len(calls) == 1
     assert calls[0]["settings"] == vault.config.fetch
     assert calls[0]["gates"] == vault.config.junk
+
+
+def test_research_skips_blank_sources_without_preventing_a_retry(vault_dir: Path, monkeypatch):
+    monkeypatch.chdir(vault_dir)
+    retry_url = "https://example.com/retry"
+    other_url = "https://example.com/other"
+    results = [
+        WebResult(url=retry_url, title="Retry", content=" \t\n"),
+        WebResult(url=other_url, title="Other", content=_BODY),
+    ]
+    _use_provider(monkeypatch, results)
+
+    first = runner.invoke(app, ["research", "some topic", "--json"])
+    assert first.exit_code == 0, first.output
+    first_notes = json.loads(first.output)["data"]["notes_created"]
+    assert [note["url"] for note in first_notes if "url" in note] == [other_url]
+
+    results[0] = WebResult(url=retry_url, title="Retry", content=_BODY)
+    retry = runner.invoke(app, ["research", "some topic", "--json"])
+    assert retry.exit_code == 0, retry.output
+    retry_notes = json.loads(retry.output)["data"]["notes_created"]
+    assert [note["url"] for note in retry_notes if "url" in note] == [retry_url]
