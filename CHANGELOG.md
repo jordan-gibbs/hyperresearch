@@ -2,9 +2,13 @@
 
 ## [Unreleased]
 
+<<<<<<< HEAD
 ### Fixed
 
 - `research` skips sources with empty or whitespace-only content so a later run can save the page when text becomes available.
+=======
+- **`firecrawl` web provider.** Web search whose results carry page Markdown, and page fetch as Markdown, through `FIRECRAWL_API_KEY`; opt-in via `[web] provider = "firecrawl"` and `pip install "hyperresearch[firecrawl]"`. A key is required.
+>>>>>>> origin/main
 
 ## [0.13.3] - 2026-11-16
 
