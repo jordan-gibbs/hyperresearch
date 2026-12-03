@@ -223,6 +223,14 @@ def get_provider(
         except ImportError:
             raise ImportError("tavily provider requires: pip install \"hyperresearch[tavily]\"")
 
+    if name == "firecrawl":
+        try:
+            from hyperresearch.web.firecrawl_provider import FirecrawlProvider
+
+            return FirecrawlProvider()
+        except ImportError:
+            raise ImportError('firecrawl provider requires: pip install "hyperresearch[firecrawl]"')
+
     if name == "parallel":
         try:
             from hyperresearch.web.parallel_provider import ParallelProvider
@@ -251,7 +259,12 @@ def get_provider(
 
         return KeenableProvider()
 
+    if name == "specstream":
+        from hyperresearch.web.specstream_provider import SpecStreamProvider
+
+        return SpecStreamProvider()
+
     raise ValueError(
         f"Unknown web provider: {name!r}. "
-        "Available: builtin, crawl4ai, exa, tavily, parallel, serply, keenable, webrouter"
+        "Available: builtin, crawl4ai, exa, tavily, firecrawl, parallel, serply, keenable, specstream, webrouter"
     )

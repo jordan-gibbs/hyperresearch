@@ -232,7 +232,7 @@ def research(
     elif not created_notes:
         console.print(
             "[yellow]No notes created:[/] every result was skipped "
-            "(already in the vault, or a login wall)."
+            "(no content, already in the vault, or a login wall)."
         )
     else:
         console.print(
@@ -244,6 +244,9 @@ def research(
 def _save_result(vault, conn, prov, result, tags, parent) -> dict | None:
     """Save a single WebResult as a note. Returns note data dict or None if skipped."""
     from hyperresearch.core.note import indexed_note_ids, write_note
+
+    if not result.content.strip():
+        return None
 
     url = result.url
 
