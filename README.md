@@ -44,7 +44,7 @@ Read a full report before you install anything. These are unedited Deep runs fro
 
 - [Toast vs Square vs Clover](https://hyperresearch.ai/samples/restaurant-pos-competitor-analysis?utm_source=github&utm_medium=readme): a restaurant POS competitor analysis, built mostly from SEC filings (241 sources)
 - [Buying a $2M HVAC business](https://hyperresearch.ai/samples/buying-an-hvac-business?utm_source=github&utm_medium=readme): multiples, SBA loans and diligence (213 sources)
-- [Who is winning AI coding agents, October 2026](https://hyperresearch.ai/samples/ai-coding-agents?utm_source=github&utm_medium=readme) (259 sources)
+- [System 1 Decision Models](https://reports.hyperresearch.ai/s/ux3kUa7cm8SkK6Yui87k86Op9A0RQ_5g1Uoh2phjegc) (259 sources)
 - [Snowflake vs Databricks](https://hyperresearch.ai/samples/snowflake-vs-databricks?utm_source=github&utm_medium=readme): a costed first year for a 2,000-person AWS buyer, from filings and both rate cards (259 sources)
 
 These are the same kind of hosted Deep runs that put Hyperresearch at #1 on DRACO, at 77.7 (10 tasks). Our Finance, Academic and Law reports were produced by our current Deep writer from the research each task's run collected. Method and per-task scores are on the [benchmark page](https://hyperresearch.ai/benchmarks/draco?utm_source=github&utm_medium=readme).
@@ -353,6 +353,7 @@ The `[web] provider` setting in `.hyperresearch/config.toml` picks how pages are
 - **`crawl4ai`** — headless browser fetch with stealth, PDF extraction and the browser-escalation lane. The one the pipeline is tuned for. `pip install "hyperresearch[crawl4ai]"`.
 - **`exa`** — neural web search and page extraction. Needs an API key. `pip install "hyperresearch[exa]"`.
 - **`tavily`** — search and extraction built for agents. Needs an API key. `pip install "hyperresearch[tavily]"`.
+- **`firecrawl`**: [Firecrawl](https://www.firecrawl.dev/?utm_source=hyperresearch&utm_medium=integration)'s search and scrape API. Search results carry each page's Markdown, and fetch returns the page's main content as Markdown. There is no batch fetch, so fetch waves go one URL at a time, and PDFs are extracted on Firecrawl's side, so no raw file is saved. Needs an API key (`FIRECRAWL_API_KEY`). `pip install "hyperresearch[firecrawl]"`.
 - **`parallel`** — [Parallel](https://parallel.ai/)'s Search MCP endpoint, which needs no account or key. Search only — bulk fetch waves degrade to per-URL, so it is a good search provider rather than a replacement for the crawl4ai fetch path. Every request from one process carries a random session ID that Parallel uses for correlation and rate limiting on its side. `pip install "hyperresearch[parallel]"`.
 - **`serply`** — [Serply](https://serply.io)'s Google search API, with page fetch through the same key ([API docs](https://serply.io/docs)). Search results are fetched to full page text, falling back to the snippet when a page cannot be fetched. Needs an API key; no extra install.
 - **`keenable`**: [Keenable](https://keenable.ai)'s search API, with page fetch through the same API ([API docs](https://docs.keenable.ai)). Search results already carry page text, so there is no per-result fetch. Works without a key, rate limited per IP (10 requests per second, 1000 per hour); setting `KEENABLE_API_KEY` lifts the limits. No extra install.
