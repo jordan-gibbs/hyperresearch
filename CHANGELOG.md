@@ -10,6 +10,7 @@
 
 ### Fixed
 
+- Login-wall detection now matches its signals as whole words and auth paths as whole path segments. Substring matching flagged ordinary pages whose title contained "author", "processor" or "lasso", or whose path began with `/authors/`, as login walls, so many arXiv and journal pages were dropped or sent to the browser lane.
 - `research` skips sources with empty or whitespace-only content so a later run can save the page when text becomes available.
 
 ## [0.13.3] - 2026-11-16
