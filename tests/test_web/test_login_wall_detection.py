@@ -2,6 +2,8 @@
 
 Substring matching flagged real papers as login walls: "auth" in "author",
 "sso" in "processor" or "lasso", and the "/auth" path in "/authors/...".
+"Register" and "auth" are ordinary title words ("Federal Register"), so they
+count only in short page content and in the URL path.
 """
 
 from __future__ import annotations
@@ -21,6 +23,8 @@ BODY = "Abstract. " + "We study the problem in depth and report results. " * 40
         ("https://arxiv.org/abs/2401.00003", "[2401.00003] A RISC-V Vector Processor for Inference"),
         ("https://example.com/authors/jane-doe", "Jane Doe - Author Page"),
         ("https://example.com/registered-agents", "Unregistered Agents and Association Rules"),
+        ("https://www.federalregister.gov/documents/2026/10/01/x", "Federal Register :: Rule on X"),
+        ("https://datatracker.ietf.org/doc/draft-x-auth/02/", "draft-x-auth-02 - Agent Authentication"),
     ],
 )
 def test_real_pages_are_not_login_walls(url: str, title: str) -> None:
@@ -39,7 +43,6 @@ def test_short_abstract_mentioning_authors_is_not_a_wall() -> None:
         ("https://example.com/a", "Sign in - Example"),
         ("https://example.com/a", "Login | Example"),
         ("https://example.com/a", "Example SSO"),
-        ("https://example.com/a", "Auth required"),
         ("https://example.com/login?next=/a", "Example"),
         ("https://example.com/auth/callback", "Example"),
         ("https://example.com/sso", "Example"),

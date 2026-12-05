@@ -19,6 +19,7 @@ DEFAULT_GATES = JunkGates()
 # Last path segment names that mean the fetch landed on a sign-in page. Matched
 # as whole segments (optionally followed by an extension or a "-"/"_" suffix)
 # so that "/authors/..." or "/registered-agents" are not mistaken for "/auth".
+_TITLE_AMBIGUOUS = frozenset({"auth", "register"})
 _AUTH_PATH = re.compile(r"/(?:login|signin|signup|auth|sso|register)(?=$|[/._-])")
 
 
@@ -99,8 +100,12 @@ class WebResult:
         title_lower = (self.title or "").lower()
         content_lower = (self.content or "")[: gates.login_sample_chars].lower()
 
-        # Title contains login language
-        title_match = _has_signal(title_lower, login_signals)
+        # Title contains login language. "auth" and "register" are left out of
+        # the title check: real titles use them as ordinary words ("Federal
+        # Register", "Better Auth", "draft-x-auth-02"), and a
+        # real redirect to such a page is caught by the path check below.
+        title_signals = tuple(s for s in login_signals if s not in _TITLE_AMBIGUOUS)
+        title_match = _has_signal(title_lower, title_signals)
 
         # Content is mostly login form (very short with login keywords)
         content_match = (
