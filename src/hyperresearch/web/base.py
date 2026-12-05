@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Protocol, runtime_checkable
@@ -14,6 +15,22 @@ _TEXT_WHITESPACE = "\t\n\r\f\v"
 # Default thresholds — used when no vault config is in play (e.g. direct
 # provider usage in tests/scripts). Matches VaultConfig defaults.
 DEFAULT_GATES = JunkGates()
+
+# Last path segment names that mean the fetch landed on a sign-in page. Matched
+# as whole segments (optionally followed by an extension or a "-"/"_" suffix)
+# so that "/authors/..." or "/registered-agents" are not mistaken for "/auth".
+_TITLE_AMBIGUOUS = frozenset({"auth", "register"})
+_AUTH_PATH = re.compile(r"/(?:login|signin|signup|auth|sso|register)(?=$|[/._-])")
+
+
+def _has_signal(text: str, signals: tuple[str, ...]) -> bool:
+    """True if any signal appears in `text` as a whole word or phrase.
+
+    Plain substring matching made short signals fire inside ordinary words:
+    "auth" in "author", "sso" in "processor" or "lasso", "register" in
+    "unregistered". That flagged many arXiv and journal pages as login walls.
+    """
+    return any(re.search(rf"(?<!\w){re.escape(s)}(?!\w)", text) for s in signals)
 
 
 def is_binary_garbage_char(c: str) -> bool:
@@ -83,21 +100,23 @@ class WebResult:
         title_lower = (self.title or "").lower()
         content_lower = (self.content or "")[: gates.login_sample_chars].lower()
 
-        # Title contains login language
-        title_match = any(s in title_lower for s in login_signals)
+        # Title contains login language. "auth" and "register" are left out of
+        # the title check: real titles use them as ordinary words ("Federal
+        # Register", "Better Auth", "draft-x-auth-02"), and a
+        # real redirect to such a page is caught by the path check below.
+        title_signals = tuple(s for s in login_signals if s not in _TITLE_AMBIGUOUS)
+        title_match = _has_signal(title_lower, title_signals)
 
         # Content is mostly login form (very short with login keywords)
         content_match = (
             len(self.content or "") < gates.login_wall_max_chars
-            and any(s in content_lower for s in login_signals)
+            and _has_signal(content_lower, login_signals)
         )
 
         # URL changed to a login/auth path
         from urllib.parse import urlparse
 
-        result_path = urlparse(self.url).path.lower()
-        auth_paths = ("/login", "/signin", "/signup", "/auth", "/sso", "/register")
-        url_redirected = any(p in result_path for p in auth_paths)
+        url_redirected = bool(_AUTH_PATH.search(urlparse(self.url).path.lower()))
 
         return title_match or content_match or url_redirected
 
