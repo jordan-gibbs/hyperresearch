@@ -239,6 +239,11 @@ def get_provider(
         except ImportError:
             raise ImportError('parallel provider requires: pip install "hyperresearch[parallel]"')
 
+    if name == "context":
+        from hyperresearch.web.context_provider import ContextProvider
+
+        return ContextProvider()
+
     if name == "serply":
         from hyperresearch.web.serply_provider import SerplyProvider
 
@@ -266,5 +271,5 @@ def get_provider(
 
     raise ValueError(
         f"Unknown web provider: {name!r}. "
-        "Available: builtin, crawl4ai, exa, tavily, firecrawl, parallel, serply, keenable, specstream, webrouter"
+        "Available: builtin, crawl4ai, exa, tavily, firecrawl, parallel, context, serply, keenable, specstream, webrouter"
     )
