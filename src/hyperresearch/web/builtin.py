@@ -60,7 +60,7 @@ def _inline_code(text: str) -> str:
 
 
 def _plain_text_title(text: str) -> str:
-    """First ATX heading of a plain-text/markdown document, "".
+    """First ATX heading of a plain-text/markdown document, or "".
 
     The HTML lane takes its title from <title>; a fetched .md file has none,
     so the first `# Heading` stands in (the fetch command falls back to the
@@ -199,7 +199,7 @@ class BuiltinProvider:
             if result is not None:
                 return result
 
-            # Plain-text and markdown responses are saved as text, not parsed as
+        # Plain-text and markdown responses are saved as text, not parsed as
         # HTML (#219): a markdown file served as text/plain (e.g. a raw
         # GitHub URL) can mention `<pre>` and `<code>` in backticks, and the
         # HTML parser treats the `<pre>` as an unclosed element, swallowing
