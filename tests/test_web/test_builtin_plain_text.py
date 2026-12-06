@@ -42,11 +42,11 @@ def _resp(url: str, body: bytes, content_type: str, status: int = 200) -> SafeRe
 def fake_get(monkeypatch):
     """Route safe_get through a URL -> SafeResponse table."""
 
-def _install(table: dict[str, SafeResponse]):
-    def fake_safe_get(
-        url, *, max_bytes, timeout=None, headers=None, verify=True, allow_private_hosts=()
-    ):
-        return table[url]
+    def _install(table: dict[str, SafeResponse]):
+        def fake_safe_get(
+            url, *, max_bytes, timeout=None, headers=None, verify=True, allow_private_hosts=()
+        ):
+            return table[url]
 
         monkeypatch.setattr("hyperresearch.web.safe_http.safe_get", fake_safe_get)
         monkeypatch.setattr("hyperresearch.web.safe_http.check_url", lambda url, allow=(): None)
@@ -65,7 +65,7 @@ def test_text_plain_markdown_saved_as_text(fake_get):
         }
     )
     result = BuiltinProvider().fetch(
-    "https://raw.githubusercontent.com/jordan-gibbs/hyperresearch/main/CHANGELOG.md"
+        "https://raw.githubusercontent.com/jordan-gibbs/hyperresearch/main/CHANGELOG.md"
     )
     assert result.title == "Changelog"
     assert result.content == CHANGELOG_SHAPED.strip()
