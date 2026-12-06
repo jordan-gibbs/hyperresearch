@@ -107,6 +107,17 @@ def _report_body_only(report_text: str) -> str:
     return _re.sub(r"\[\d{1,3}(?:\s*,\s*\d{1,3})*\]", "", body)
 
 
+def _normalise_verbatim(text: str) -> str:
+        """Normalise text for a verbatim-substring check against raw note bodies.
+        
+            Drops markdown code markers (backticks) but KEEPS the code text, so a quote containing an inline code span can match the note it came from.
+                Curly quotes become straight quotes; whitespace collapses to one space.
+                    """
+        text = text.replace("“", '"').replace("”", '"').replace("\u2018", "'").replace("\u2019", "'")
+        text = text.replace("`", "")
+        return re.sub(r"\s+", " ", text).strip()
+    
+
 def _check_quote_integrity(vault, conn, report_path, report_text) -> list[dict]:
     """Every quoted span >= 5 words must exist in some vault note body.
 
@@ -126,6 +137,12 @@ def _check_quote_integrity(vault, conn, report_path, report_text) -> list[dict]:
 
     issues: list[dict] = []
     body = _report_body_only(report_text)
+        # Raw note bodies, fetched lazily on the first FTS miss: body_plain
+        # strips all code (#219), so a quote containing an inline code span can
+        # never match via FTS even when it is verbatim. The raw body keeps the
+        # code text, so a normalised substring check is the faithful fallback.
+        # Same final-report exclusion as the FTS query above.
+        raw_bodies: list[str] | None = None
     for m in _QUOTE_SPAN_RE.finditer(body):
         quote = _re.sub(r"\s+", " ", m.group(1)).strip()
         if len(quote.split()) < 5:
@@ -143,6 +160,16 @@ def _check_quote_integrity(vault, conn, report_path, report_text) -> list[dict]:
             hit = None
         if hit:
             continue
+                    if raw_bodies is None:
+                                    raw_bodies = [
+                                                        _normalise_verbatim(row[0])
+                                                        for row in conn.execute(
+                                                                                "SELECT nc.body FROM note_content nc JOIN notes n ON n.id = nc.note_id "
+                                                                                "WHERE n.path NOT GLOB 'research/notes/final_report*.md'"
+                                                        )
+                                    ]
+                                if any(_normalise_verbatim(quote) in raw for raw in raw_bodies):
+                                                continue
         issues.append({
             "rule": "quote-integrity",
             "severity": "error",
