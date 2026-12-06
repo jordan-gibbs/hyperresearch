@@ -47,10 +47,10 @@ def test_quote_integrity_passes_for_verbatim_quote_with_inline_code(tmp_vault):
     import json
 
     write_note(
-            tmp_vault.notes_dir,
+        tmp_vault.notes_dir,
         "Budget Caps",
         body=(
-                "# Budget Caps\n\n"
+            "# Budget Caps\n\n"
             "`run init --budget 50` caps estimated API-equivalent spend; "
             "crossing the cap blocks the run rather than letting it quietly balloon.\n"
         ),
@@ -59,7 +59,7 @@ def test_quote_integrity_passes_for_verbatim_quote_with_inline_code(tmp_vault):
     )
     tmp_vault.auto_sync()
     (tmp_vault.notes_dir / "final_report.md").write_text(
-            "# Final Report\n\n"
+        "# Final Report\n\n"
         "As the docs say, \"`run init --budget 50` caps estimated API-equivalent spend; "
         "crossing the cap blocks the run rather than letting it quietly balloon\".\n",
         encoding="utf-8",
@@ -75,10 +75,10 @@ def test_quote_integrity_still_flags_hallucinated_quote(tmp_vault):
     import json
 
     write_note(
-            tmp_vault.notes_dir,
+        tmp_vault.notes_dir,
         "Budget Caps",
         body=(
-                "# Budget Caps\n\n"
+            "# Budget Caps\n\n"
             "`run init --budget 50` caps estimated API-equivalent spend; "
             "crossing the cap blocks the run rather than letting it quietly balloon.\n"
         ),
@@ -87,7 +87,7 @@ def test_quote_integrity_still_flags_hallucinated_quote(tmp_vault):
     )
     tmp_vault.auto_sync()
     (tmp_vault.notes_dir / "final_report.md").write_text(
-            "# Final Report\n\n"
+        "# Final Report\n\n"
         "As the docs say, \"the moon is made of green cheese and orbits "
         "the earth backwards every single tuesday morning\".\n",
         encoding="utf-8",
