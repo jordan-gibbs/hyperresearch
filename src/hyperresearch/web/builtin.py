@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime
 from html.parser import HTMLParser
+from urllib.parse import urlparse
 
 from hyperresearch.web.base import WebResult
 from hyperresearch.web.pdf import (
@@ -57,6 +58,19 @@ def _inline_code(text: str) -> str:
         return f"{ticks} {text} {ticks}"
     return f"`{text}`"
 
+
+def _plain_text_title(text: str) -> str:
+    """First ATX heading of a plain-text/markdown document, or "".
+
+    The HTML lane takes its title from <title>; a fetched .md file has none,
+    so the first `# Heading` stands in (the fetch command falls back to the
+    URL's last path segment when the title is empty).
+    """
+    for line in text.splitlines():
+        m = re.match(r"#{1,6}\s+(.+?)\s*$", line)
+        if m:
+            return m.group(1)
+    return ""
 
 class _TextExtractor(HTMLParser):
     """Minimal HTML-to-text extractor (no external deps).
@@ -184,6 +198,29 @@ class BuiltinProvider:
             if result is not None:
                 return result
 
+            # Plain-text and markdown responses are saved as text, not parsed as
+        # HTML (#219): a markdown file served as text/plain (e.g. a raw
+        # GitHub URL) can mention `<pre>` and `<code>` in backticks, and the
+        # HTML parser treats the `<pre>` as an unclosed element, swallowing
+        # the rest of the file into one fenced code block — the words
+        # themselves are dropped and quotes from the file can never verify.
+        # A .md/.txt URL is plain text whatever its content-type claims.
+        content_type = resp.headers.get("content-type", "").lower().split(";", 1)[0].strip()
+        url_path = urlparse(resp.url).path.lower()
+        if content_type in ("text/plain", "text/markdown") or url_path.endswith(
+            (".md", ".markdown", ".txt")
+        ):
+            text = resp.text.strip()
+            result = WebResult(
+                url=resp.url,
+                title=_plain_text_title(text),
+                content=text,
+                raw_html=resp.text,
+                fetched_at=datetime.now(UTC),
+            )
+            if pdf_failure:
+                result.metadata[PDF_FAILURE_KEY] = pdf_failure
+            return result
         html = resp.text
         title, content = self._extract(html)
         result = WebResult(
