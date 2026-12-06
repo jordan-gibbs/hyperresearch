@@ -60,7 +60,7 @@ def _inline_code(text: str) -> str:
 
 
 def _plain_text_title(text: str) -> str:
-    """First ATX heading of a plain-text/markdown document, or "".
+    """First ATX heading of a plain-text/markdown document, "".
 
     The HTML lane takes its title from <title>; a fetched .md file has none,
     so the first `# Heading` stands in (the fetch command falls back to the
@@ -71,6 +71,7 @@ def _plain_text_title(text: str) -> str:
         if m:
             return m.group(1)
     return ""
+
 
 class _TextExtractor(HTMLParser):
     """Minimal HTML-to-text extractor (no external deps).
@@ -221,6 +222,7 @@ class BuiltinProvider:
             if pdf_failure:
                 result.metadata[PDF_FAILURE_KEY] = pdf_failure
             return result
+
         html = resp.text
         title, content = self._extract(html)
         result = WebResult(
