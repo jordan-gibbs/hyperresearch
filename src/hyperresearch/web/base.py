@@ -252,7 +252,7 @@ def get_provider(
                 raise
             raise ImportError('webrouter provider requires: pip install "hyperresearch[webrouter]"') from exc
 
-        return WebRouterProvider()
+        return WebRouterProvider(settings=settings)
 
     if name == "keenable":
         from hyperresearch.web.keenable_provider import KeenableProvider

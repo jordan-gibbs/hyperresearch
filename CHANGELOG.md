@@ -4,6 +4,7 @@
 
 ### Added
 
+- **`webrouter` browser fallback.** When no reader returns usable page text, `fetch` with the `webrouter` provider reads the page in a local headless browser (an installed Chrome or Chromium, or the one `playwright install chromium` downloads). No key is needed, and the browser URL passes the `allow_private_hosts` gate.
 - Optional WebRouter provider for keyless web search with fallback and extraction of a selected page. Install with `pip install "hyperresearch[webrouter]"`.
 - **`firecrawl` web provider.** Web search whose results carry page Markdown, and page fetch as Markdown, through `FIRECRAWL_API_KEY`; opt-in via `[web] provider = "firecrawl"` and `pip install "hyperresearch[firecrawl]"`. A key is required.
 - **`specstream` web provider.** SpecStream Search API results (ranked sources and result rows, with the answer when a question has one) and page fetch through the Extract API, on one `SPECSTREAM_API_KEY`; opt-in via `[web] provider = "specstream"`, no new dependency.
