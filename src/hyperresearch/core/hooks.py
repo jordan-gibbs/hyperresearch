@@ -3154,13 +3154,14 @@ For each URL the parent agent gave you:
 
    Keep a running list of these leads for Phase 2.
 
-## Phase 2: Chase primary sources (MANDATORY — do NOT skip)
+## Phase 2: Chase primary sources
 
-**This phase is NON-OPTIONAL.** You MUST execute Phase 2 after finishing
-Phase 1. The audit shows fetchers that skip Phase 2 produce flat-batch
-output with no provenance chains — this directly hurts the pipeline's
-insight and comprehensiveness scores. If you processed 5+ URLs in Phase 1,
-you MUST have collected at least 3 leads. Chase them.
+After Phase 1, chase the primary sources your sources cite. Fetchers that
+skip this step produce flat-batch output with no provenance chains, which
+hurts the pipeline's insight and comprehensiveness. There is no quota:
+a lead is a reference that actually appears in a source you read. If none
+of your sources cite a primary source worth fetching, say so in your report
+instead of listing leads — never pad the list with weak or invented ones.
 
 After processing ALL assigned URLs, review your leads list. This is where
 you add real value — secondary sources cite primary evidence, and fetching
