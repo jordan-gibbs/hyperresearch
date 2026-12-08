@@ -167,6 +167,7 @@ def _fetch_result(data: dict[str, Any]) -> WebResult | None:
         metadata = {}
     if (
         not _valid_url(data.get("url"))
+        or data.get("isPartial", False) is not False
         or not isinstance(markdown, dict)
         or markdown.get("requested") is not True
         or markdown.get("success") is not True
