@@ -38,6 +38,67 @@ def _write_scaffold(vault, body: str, note_id: str = "scaffold-test"):
     vault.auto_sync()
 
 
+def test_quote_integrity_passes_for_verbatim_quote_with_inline_code(tmp_vault):
+    """#219: a quote containing an inline code span must verify.
+
+    body_plain strips all code, so the FTS phrase query can never match such
+    a quote even when it is verbatim. The raw-body fallback must catch it.
+    """
+    import json
+
+    write_note(
+        tmp_vault.notes_dir,
+        "Budget Caps",
+        body=(
+            "# Budget Caps\n\n"
+            "`run init --budget 50` caps estimated API-equivalent spend; "
+            "crossing the cap blocks the run rather than letting it quietly balloon.\n"
+        ),
+        tags=["budgets"],
+        note_id="budget-caps",
+    )
+    tmp_vault.auto_sync()
+    (tmp_vault.notes_dir / "final_report.md").write_text(
+        "# Final Report\n\n"
+        "As the docs say, \"`run init --budget 50` caps estimated API-equivalent spend; "
+        "crossing the cap blocks the run rather than letting it quietly balloon\".\n",
+        encoding="utf-8",
+    )
+    _, out = _run_lint(tmp_vault, rule="quote-integrity")
+    data = json.loads(out)
+    issues = [i for i in data.get("data", {}).get("issues", []) if i.get("rule") == "quote-integrity"]
+    assert issues == []
+
+
+def test_quote_integrity_still_flags_hallucinated_quote(tmp_vault):
+    """Negative control: a quote in no vault note must still error."""
+    import json
+
+    write_note(
+        tmp_vault.notes_dir,
+        "Budget Caps",
+        body=(
+            "# Budget Caps\n\n"
+            "`run init --budget 50` caps estimated API-equivalent spend; "
+            "crossing the cap blocks the run rather than letting it quietly balloon.\n"
+        ),
+        tags=["budgets"],
+        note_id="budget-caps",
+    )
+    tmp_vault.auto_sync()
+    (tmp_vault.notes_dir / "final_report.md").write_text(
+        "# Final Report\n\n"
+        "As the docs say, \"the moon is made of green cheese and orbits "
+        "the earth backwards every single tuesday morning\".\n",
+        encoding="utf-8",
+    )
+    _, out = _run_lint(tmp_vault, rule="quote-integrity")
+    data = json.loads(out)
+    issues = [i for i in data.get("data", {}).get("issues", []) if i.get("rule") == "quote-integrity"]
+    assert len(issues) == 1
+    assert issues[0]["severity"] == "error"
+
+
 def test_scaffold_prompt_passes_with_verbatim_prompt(tmp_vault):
     _write_scaffold(
         tmp_vault,
