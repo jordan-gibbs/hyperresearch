@@ -10,6 +10,8 @@ import json
 
 from mcp.server.fastmcp import FastMCP
 
+from hyperresearch.search.filters import parent_subtree_filter
+
 server = FastMCP("hyperresearch", instructions=(
     "hyperresearch is an agent-driven research knowledge base. Use these tools to search, read, "
     "and navigate research notes with wiki-links, tags, and summaries. Notes live in the research/ "
@@ -18,6 +20,15 @@ server = FastMCP("hyperresearch", instructions=(
 ))
 
 _vault = None
+
+# Most rows one tool call returns. search_notes ships full note bodies, and
+# SQLite reads a negative LIMIT as "no limit", so an unchecked value (from a
+# prompt-injected agent, say) dumps the whole vault into one response.
+_MAX_RESULTS = 200
+
+
+def _clamp_limit(limit: int) -> int:
+    return max(1, min(limit, _MAX_RESULTS))
 
 
 def _get_vault():
@@ -47,8 +58,9 @@ def search_notes(
         tag: Filter by tag (comma-separated for multiple, AND logic)
         status: Filter by status (draft, review, evergreen, stale, deprecated, archive)
         parent: Filter by parent topic (e.g. "ml/deep-learning")
-        limit: Max results to return (default 10)
+        limit: Max results to return (default 10, at most 200)
     """
+    limit = _clamp_limit(limit)
     vault = _get_vault()
     vault.auto_sync()
     from hyperresearch.search.filters import SearchFilters
@@ -153,8 +165,9 @@ def list_notes(status: str = "", tag: str = "", parent: str = "", sort: str = "u
         clauses.append("n.id IN (SELECT note_id FROM tags WHERE tag = ?)")
         params.append(tag.lower())
     if parent:
-        clauses.append("(n.parent = ? OR n.parent LIKE ?)")
-        params.extend([parent, parent + "/%"])
+        clause, values = parent_subtree_filter(parent)
+        clauses.append(clause)
+        params.extend(values)
     where = " AND ".join(clauses)
     sort_map = {"created": "n.created DESC", "updated": "COALESCE(n.updated, n.created) DESC",
                 "title": "n.title ASC", "words": "n.word_count DESC"}
@@ -194,8 +207,9 @@ def get_hubs(limit: int = 20) -> str:
     """Get the most-linked-to notes in the research base (hub notes).
 
     Args:
-        limit: Max results (default 20)
+        limit: Max results (default 20, at most 200)
     """
+    limit = _clamp_limit(limit)
     vault = _get_vault()
     vault.auto_sync()
     rows = vault.db.execute(
@@ -243,7 +257,13 @@ def lint_vault(rule: str = "") -> str:
         for r in conn.execute("SELECT id FROM notes WHERE type NOT IN ('index','raw') AND id NOT IN (SELECT DISTINCT note_id FROM tags)"):
             issues.append({"rule": "missing-tags", "severity": "warning", "note_id": r["id"], "message": "No tags"})
     if "missing-summary" in rules:
-        for r in conn.execute("SELECT id FROM notes WHERE type NOT IN ('index','raw') AND (summary IS NULL OR LENGTH(TRIM(COALESCE(summary, ''))) = 0)"):
+        from hyperresearch.core.frontmatter import is_frontmatterless_report
+
+        for r in conn.execute("SELECT id, path FROM notes WHERE type NOT IN ('index','raw') AND (summary IS NULL OR LENGTH(TRIM(COALESCE(summary, ''))) = 0)"):
+            # The header-less final report has nowhere to keep a summary, and
+            # update_note refuses to write one into it.
+            if is_frontmatterless_report(vault.root / r["path"]):
+                continue
             issues.append({"rule": "missing-summary", "severity": "warning", "note_id": r["id"], "message": "No summary"})
     if "broken-links" in rules:
         for r in conn.execute("SELECT source_id, target_ref FROM links WHERE target_id IS NULL"):
@@ -277,8 +297,9 @@ def list_sources(domain: str = "", limit: int = 50) -> str:
 
     Args:
         domain: Filter by domain (e.g. "arxiv.org"). Leave empty for all.
-        limit: Max results (default 50)
+        limit: Max results (default 50, at most 200)
     """
+    limit = _clamp_limit(limit)
     vault = _get_vault()
     if domain:
         rows = vault.db.execute(
@@ -386,7 +407,11 @@ def update_note(note_id: str, status: str = "", add_tags: str = "", remove_tags:
         remove_tags: Comma-separated tags to remove
         summary: New summary text
     """
-    from hyperresearch.core.frontmatter import parse_frontmatter, serialize_frontmatter
+    from hyperresearch.core.frontmatter import (
+        FrontmatterWriteRefusedError,
+        parse_frontmatter,
+        write_frontmatter,
+    )
     from hyperresearch.core.sync import compute_sync_plan, execute_sync
     from hyperresearch.models.note import NoteStatus
 
@@ -435,7 +460,10 @@ def update_note(note_id: str, status: str = "", add_tags: str = "", remove_tags:
     if not changed:
         return json.dumps({"ok": True, "data": {"note_id": note_id, "changes": []}})
 
-    file_path.write_text(serialize_frontmatter(meta) + "\n" + body, encoding="utf-8")
+    try:
+        write_frontmatter(file_path, meta, body, vault.root)
+    except FrontmatterWriteRefusedError as exc:
+        return json.dumps({"ok": False, "error": str(exc), "error_code": "REPORT_WITHOUT_FRONTMATTER"})
 
     plan = compute_sync_plan(vault)
     if plan.to_add or plan.to_update:

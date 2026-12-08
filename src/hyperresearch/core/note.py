@@ -7,13 +7,17 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 
-from hyperresearch.core.frontmatter import parse_frontmatter, render_note
+from hyperresearch.core.frontmatter import (
+    is_frontmatterless_report,
+    parse_frontmatter,
+    render_note,
+)
 from hyperresearch.core.patterns import (
     WIKI_LINK_RE,
     is_valid_wiki_link_target,
     strip_code,
 )
-from hyperresearch.models.note import Note, NoteMeta, slugify
+from hyperresearch.models.note import Note, NoteMeta, NoteStatus, NoteType, slugify
 
 # Summary prefix that marks a resolver-minted stub (`repair --stub`,
 # `graph stub`). Both minting sites write `summary="Stub for [[<id>]]"` and
@@ -31,6 +35,48 @@ def stub_summary(note_id: str) -> str:
     return f"{STUB_SUMMARY_PREFIX}{note_id}]]"
 
 
+# The pipeline's deliverable, research/notes/final_report_<vault_tag>.md,
+# carries no YAML header by design (see core/frontmatter.py). It is still the
+# vault's most valuable note, so read_note() derives what a header would have
+# carried; without that, sync's scratch-file skip left every report on disk yet
+# invisible to search, note show, status and the note-level lint rules.
+FINAL_REPORT_TAG = "final-report"
+# ATX heading. The optional closing `#` run must follow whitespace (CommonMark),
+# so `# C#` titles as `C#`. read_note() decodes the bytes as they are, so a
+# report saved with CRLF endings keeps its `\r` before the newline.
+_FIRST_HEADING_RE = re.compile(r"^#{1,6}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*\r?$", re.MULTILINE)
+
+
+def derive_report_meta(file_path: Path, body: str) -> NoteMeta:
+    """Metadata for a header-less final report, from the file alone.
+
+    id from the stem (a fixed point of slugify, which keeps underscores), title
+    from the first heading outside code (the stem when there is none), summary
+    from the first prose line via the same auto_summary the enrich step uses.
+    Both timestamps are the file's mtime: `updated` on every sync, `created`
+    at first indexing, which the sync upsert keeps on later passes so the
+    polish and cite-check edits of the deliverable do not move it.
+    """
+    from hyperresearch.core.enrich import auto_summary
+
+    m = _FIRST_HEADING_RE.search(strip_code(body))
+    title = m.group(1).strip() if m else file_path.stem
+    try:
+        mtime = datetime.fromtimestamp(file_path.stat().st_mtime, tz=UTC)
+    except OSError:
+        mtime = datetime.now(UTC)
+    return NoteMeta(
+        title=title,
+        id=slugify(file_path.stem),
+        tags=[FINAL_REPORT_TAG],
+        status=NoteStatus.REVIEW,
+        type=NoteType.NOTE,
+        created=mtime,
+        updated=mtime,
+        summary=auto_summary(body),
+    )
+
+
 def read_note(file_path: Path, vault_root: Path) -> Note:
     """Read a markdown file and parse into a Note."""
     raw_bytes = file_path.read_bytes()
@@ -41,6 +87,11 @@ def read_note(file_path: Path, vault_root: Path) -> Note:
     # no frontmatter it could parse; a file that opens with a delimiter all the
     # same has one, broken or half-written. A file without one is not broken.
     frontmatter_broken = body == content and re.match(r"---[ \t]*\r?\n", content) is not None
+
+    # The header-less deliverable: derive what a header would have carried.
+    meta_derived = is_frontmatterless_report(file_path)
+    if meta_derived:
+        meta = derive_report_meta(file_path, body)
 
     rel_path = file_path.relative_to(vault_root).as_posix()
 
@@ -68,6 +119,7 @@ def read_note(file_path: Path, vault_root: Path) -> Note:
         content_hash=content_hash,
         word_count=word_count,
         outgoing_links=outgoing,
+        meta_derived=meta_derived,
     )
 
 
@@ -92,6 +144,29 @@ def _collision_id(base: str, counter: int) -> str:
 def indexed_note_ids(conn) -> set[str]:
     """Every id the notes table holds, for ``write_note(taken_ids=...)``."""
     return {row["id"] for row in conn.execute("SELECT id FROM notes")}
+
+
+def create_note_file(file_path: Path, content: str) -> bool:
+    """Write ``content`` to a new file at ``file_path``; False if one is there.
+
+    Exclusive create (O_CREAT|O_EXCL), not an exists() check and a write:
+    parallel writers (fetcher waves, two MCP servers, `note new`) that pick
+    the same free name would all write it, and the last one silently replaces
+    the others while every caller reports its own note. A write that fails
+    after the create removes the file, which is ours: left partial, it would
+    hold the name, and the next writer would move to another.
+    """
+    try:
+        f = file_path.open("x", encoding="utf-8")
+    except FileExistsError:
+        return False
+    try:
+        with f:
+            f.write(content)
+    except BaseException:
+        file_path.unlink(missing_ok=True)
+        raise
+    return True
 
 
 def write_note(
@@ -161,14 +236,11 @@ def write_note(
     file_path = target_dir / f"{nid}.md"
     counter = 2
     taken = taken_ids or set()
-    while file_path.exists() or meta.id in taken:
+    while meta.id in taken or not create_note_file(file_path, render_note(meta, body)):
         candidate = _collision_id(nid, counter)
         file_path = target_dir / f"{candidate}.md"
         meta.id = candidate
         counter += 1
-
-    content = render_note(meta, body)
-    file_path.write_text(content, encoding="utf-8")
     return file_path
 
 
