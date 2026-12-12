@@ -9,6 +9,7 @@
 - **`specstream` web provider.** SpecStream Search API results (ranked sources and result rows, with the answer when a question has one) and page fetch through the Extract API, on one `SPECSTREAM_API_KEY`; opt-in via `[web] provider = "specstream"`, no new dependency.
 - **`sofya` web provider.** Web search that returns page content, plus page and document fetch, through one `SOFYA_API_KEY`; opt-in via `[web] provider = "sofya"`, no new dependency.
 - **`outcrawl` web provider.** Web search with page scrape to Markdown through the same `OUTCRAWL_API_KEY`; opt-in via `[web] provider = "outcrawl"`, no new dependency.
+- **`searchapi` web provider.** Google organic results as JSON through `SEARCHAPI_API_KEY`, with each page read by the builtin fetcher and the snippet kept when a page cannot be fetched; opt-in via `[web] provider = "searchapi"`, no new dependency.
 
 ### Fixed
 
