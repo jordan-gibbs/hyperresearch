@@ -367,6 +367,7 @@ The `[web] provider` setting in `.hyperresearch/config.toml` picks how pages are
 - **`specstream`**: [SpecStream](https://specstream.ai)'s Search API and Extract API on one key ([API docs](https://specstream.ai/docs)). Search returns ranked sources and result rows; pages are read to Markdown in one Extract call per search, falling back to the snippet when a page cannot be read. Needs an API key (`SPECSTREAM_API_KEY`); no extra install.
 - **`sofya`** - [Sofya](https://sofya.co)'s search and fetch API for agents ([API docs](https://sofya.co/docs)). Search results come with page content in one request, and fetch handles PDFs and office documents as well as web pages. Needs an API key; no extra install.
 - **`outcrawl`** - [Outcrawl](https://outcrawl.ai)'s web search and scrape API, which renders pages in a real browser and returns Markdown ([API docs](https://outcrawl.ai/docs)). Search results are scraped to full page text, falling back to the snippet when a page cannot be fetched. Needs an API key (`OUTCRAWL_API_KEY`, free tier of 1,000 credits a month); no extra install.
+- **`searchapi`**: [SearchApi](https://www.searchapi.io)'s Google search API, returning organic results as JSON ([API docs](https://www.searchapi.io/docs/google)). Search results are read to page text through the builtin fetcher, falling back to the snippet when a page cannot be fetched; `fetch` is the builtin fetch, since SearchApi has no fetch endpoint. Needs an API key (`SEARCHAPI_API_KEY`); no extra install.
 
 ```toml
 # .hyperresearch/config.toml
