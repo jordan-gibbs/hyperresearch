@@ -128,3 +128,35 @@ def test_research_skips_blank_sources_without_preventing_a_retry(vault_dir: Path
     assert retry.exit_code == 0, retry.output
     retry_notes = json.loads(retry.output)["data"]["notes_created"]
     assert [note["url"] for note in retry_notes if "url" in note] == [retry_url]
+
+
+def test_research_objective_reaches_only_the_keenable_provider(vault_dir: Path, monkeypatch):
+    """--objective is passed to Keenable's search and never to another provider."""
+    from hyperresearch.web.keenable_provider import KeenableProvider
+
+    os.chdir(vault_dir)
+
+    class _FakeKeenable(KeenableProvider):
+        def __init__(self):
+            self.kwargs: dict | None = None
+
+        def search(self, query, max_results=5, **kwargs):
+            self.kwargs = kwargs
+            return []
+
+    class _Other(_FakeProvider):
+        def search(self, query, max_results=5):  # no objective parameter at all
+            return []
+
+    keenable = _FakeKeenable()
+    monkeypatch.setattr("hyperresearch.web.base.get_provider", lambda *a, **k: keenable)
+    args = ["research", "some topic", "--objective", "Public docs."]
+    assert runner.invoke(app, args).exit_code == 0
+    assert keenable.kwargs == {"objective": "Public docs."}
+
+    assert runner.invoke(app, ["research", "some topic"]).exit_code == 0
+    assert keenable.kwargs == {}
+
+    monkeypatch.setattr("hyperresearch.web.base.get_provider", lambda *a, **k: _Other([]))
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
