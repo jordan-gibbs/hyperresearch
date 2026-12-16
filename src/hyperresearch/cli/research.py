@@ -27,6 +27,15 @@ def research(
     tags: list[str] = typer.Option([], "--tag", "-t", help="Tags for all created notes"),
     parent: str | None = typer.Option(None, "--parent", "-p", help="Parent topic"),
     provider_name: str | None = typer.Option(None, "--provider", help="Web provider override"),
+    objective: str | None = typer.Option(
+        None,
+        "--objective",
+        help=(
+            "Keenable provider only: two or three sentences of public task context the topic "
+            "leaves out (at most 1,000 characters; no personal or confidential details). "
+            "Ignored by other providers."
+        ),
+    ),
     json_output: bool = typer.Option(False, "--json", "-j", help="JSON output"),
 ) -> None:
     """Deep research: search the web, fetch results, save as linked notes, generate synthesis."""
@@ -35,6 +44,7 @@ def research(
     from hyperresearch.core.vault import Vault, VaultError
     from hyperresearch.models.note import slugify
     from hyperresearch.web.base import get_provider
+    from hyperresearch.web.keenable_provider import KeenableProvider
 
     try:
         vault = Vault.discover()
@@ -61,7 +71,10 @@ def research(
         console.print(f"[dim]Provider: {prov.name}, max results: {max_results}, depth: {depth}[/]")
 
     try:
-        search_results = prov.search(topic, max_results=max_results)
+        if objective and isinstance(prov, KeenableProvider):
+            search_results = prov.search(topic, max_results=max_results, objective=objective)
+        else:
+            search_results = prov.search(topic, max_results=max_results)
     except NotImplementedError:
         if json_output:
             output(

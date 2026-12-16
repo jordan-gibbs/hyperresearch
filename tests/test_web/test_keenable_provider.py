@@ -157,3 +157,55 @@ def test_fetch_no_content_raises() -> None:
 
     with pytest.raises(RuntimeError, match="no content"):
         KeenableProvider(transport=transport).fetch("https://example.com/p")
+
+
+def _search_body(**search_kwargs: Any) -> dict[str, Any]:
+    seen: list[httpx.Request] = []
+    prov = KeenableProvider(transport=_transport([_search_item()], httpx.Response(200), seen))
+    prov.search("q", max_results=3, **search_kwargs)
+    return json.loads(seen[0].content)
+
+
+def test_search_body_has_no_objective_unless_given() -> None:
+    assert _search_body() == {"query": "q", "max_results": 3}
+    assert _search_body(objective="") == {"query": "q", "max_results": 3}
+    assert _search_body(objective="   ") == {"query": "q", "max_results": 3}
+
+
+def test_search_sends_trimmed_capped_objective() -> None:
+    body = _search_body(objective="  Public docs on the codec.  ")
+    assert body == {"query": "q", "max_results": 3, "objective": "Public docs on the codec."}
+    assert len(_search_body(objective="x" * 1500)["objective"]) == 1000
+
+
+def test_session_id_is_one_random_id_per_process_on_search_and_fetch() -> None:
+    import re
+
+    seen: list[httpx.Request] = []
+    fetched = httpx.Response(200, json={"url": "https://example.com/p", "content": PAGE_TEXT})
+    transport = _transport([_search_item()], fetched, seen)
+    KeenableProvider(transport=transport).search("q")
+    KeenableProvider(transport=transport).fetch("https://example.com/p")
+
+    ids = {r.headers["X-Keenable-Session-Id"] for r in seen}
+    assert len(ids) == 1
+    assert re.fullmatch(r"[A-Za-z0-9._-]{8,64}", ids.pop())
+
+
+def test_no_model_header_is_sent() -> None:
+    seen: list[httpx.Request] = []
+    KeenableProvider(transport=_transport([_search_item()], httpx.Response(200), seen)).search("q")
+    assert "X-Keenable-Client-Model" not in seen[0].headers
+
+
+@pytest.mark.parametrize("value", ["off", "0", "false", "no", " OFF "])
+def test_context_opt_out_drops_session_id_and_objective(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("HYPERRESEARCH_KEENABLE_CONTEXT", value)
+    seen: list[httpx.Request] = []
+    prov = KeenableProvider(transport=_transport([_search_item()], httpx.Response(200), seen))
+    prov.search("q", max_results=3, objective="Public docs.")
+
+    assert "X-Keenable-Session-Id" not in seen[0].headers
+    assert json.loads(seen[0].content) == {"query": "q", "max_results": 3}
