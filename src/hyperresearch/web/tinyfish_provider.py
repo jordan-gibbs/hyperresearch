@@ -1,7 +1,8 @@
-"""TinyFish web provider: TinySearch results and TinyFetch page reads on one key.
+"""TinyFish web provider: TinySearch results and TinyFetch page reads.
 
-TinySearch (https://docs.tinyfish.ai/tinysearch) returns about ten ranked
-results per call, with title, URL, snippet and, when known, a date. TinyFetch
+TinySearch (https://docs.tinyfish.ai/tinysearch) returns one page of ranked
+results per call, with title, URL, snippet and, when known, a date. No location
+or language is sent, so results use TinyFish's US/English default. TinyFetch
 reads up to ten URLs per call as Markdown. `search` reads the results of one
 TinySearch call and, by default, their pages in one TinyFetch call, falling
 back to the snippet for a page that cannot be read.
@@ -31,6 +32,8 @@ _FETCH_URL = "https://api.fetch.tinyfish.ai"
 _TIMEOUT = 60.0
 _MAX_QUERY_CHARS = 2000  # TinySearch rejects longer queries
 _FETCH_BATCH = 10  # TinyFetch reads at most 10 URLs per call
+# Below _TIMEOUT, so a slow page fails alone instead of timing out the batch.
+_PER_URL_TIMEOUT_MS = 45000
 
 
 class TinyFishProvider:
@@ -48,11 +51,17 @@ class TinyFishProvider:
         max_characters: int = 20000,
         transport: httpx.BaseTransport | None = None,
     ):
-        key = api_key or os.environ.get("TINYFISH_API_KEY", "").strip()
+        key = api_key or os.environ.get("TINYFISH_API_KEY", "")
+        key = key.strip() if isinstance(key, str) else key
         if not key:
             raise RuntimeError(
                 "TINYFISH_API_KEY is not set. Get a key at "
                 "https://agent.tinyfish.ai/api-keys and export it."
+            )
+        # httpx echoes a malformed header value, key included, in its error.
+        if not isinstance(key, str) or not all("!" <= c <= "~" for c in key):
+            raise RuntimeError(
+                "TINYFISH_API_KEY is malformed (expected printable ASCII, no spaces)."
             )
 
         # httpx does not follow redirects, so the key never reaches another host.
@@ -93,7 +102,7 @@ class TinyFishProvider:
 
     def fetch(self, url: str) -> WebResult:
         """Fetch a single URL via TinyFetch and return it as Markdown."""
-        resp = self._client.post(_FETCH_URL, json={"urls": [url], "format": "markdown"})
+        resp = self._client.post(_FETCH_URL, json=_fetch_body([url]))
         resp.raise_for_status()
         payload = resp.json()
         item = _pages_by_url(payload, [url]).get(url)
@@ -115,13 +124,22 @@ class TinyFishProvider:
         for start in range(0, len(urls), _FETCH_BATCH):
             batch = urls[start : start + _FETCH_BATCH]
             try:
-                resp = self._client.post(_FETCH_URL, json={"urls": batch, "format": "markdown"})
+                resp = self._client.post(_FETCH_URL, json=_fetch_body(batch))
                 resp.raise_for_status()
                 payload = resp.json()
+            except httpx.HTTPStatusError as exc:
+                # A bad key or an empty wallet must not pass as "snippets only".
+                if exc.response.status_code in (401, 402):
+                    raise
+                continue
             except (httpx.HTTPError, ValueError):
                 continue
             pages.update(_pages_by_url(payload, batch))
         return pages
+
+
+def _fetch_body(urls: list[str]) -> dict[str, Any]:
+    return {"urls": urls, "format": "markdown", "per_url_timeout_ms": _PER_URL_TIMEOUT_MS}
 
 
 def _is_http_url(value: Any) -> bool:

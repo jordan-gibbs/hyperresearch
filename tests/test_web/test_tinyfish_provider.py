@@ -74,8 +74,12 @@ def test_search_maps_results_and_reads_pages_in_one_call() -> None:
     seen: list[httpx.Request] = []
     fetch = {
         "results": [
-            {"url": "https://example.com/a", "final_url": "https://example.com/a", "title": "A",
-             "text": LONG_TEXT},
+            {
+                "url": "https://example.com/a",
+                "final_url": "https://example.com/a",
+                "title": "A",
+                "text": LONG_TEXT,
+            },
         ],
         "errors": [{"url": "https://example.com/b", "error": "timeout"}],
     }
@@ -101,6 +105,7 @@ def test_search_maps_results_and_reads_pages_in_one_call() -> None:
     assert json.loads(fetch_req.content) == {
         "urls": ["https://example.com/a", "https://example.com/b", "https://example.com/c"],
         "format": "markdown",
+        "per_url_timeout_ms": 45000,
     }
     assert fetch_req.headers["X-API-Key"] == "tf-test"
 
@@ -116,8 +121,15 @@ def test_search_falls_back_to_snippet_when_fetch_fails() -> None:
 
 def test_search_falls_back_to_snippet_when_page_is_a_bot_wall() -> None:
     seen: list[httpx.Request] = []
-    fetch = {"results": [{"url": "https://example.com/a", "title": "Just a moment...",
-                          "text": "Checking your browser before accessing. " * 10}]}
+    fetch = {
+        "results": [
+            {
+                "url": "https://example.com/a",
+                "title": "Just a moment...",
+                "text": "Checking your browser before accessing. " * 10,
+            }
+        ]
+    }
     prov = TinyFishProvider(api_key="k", transport=_transport(seen, SEARCH_ROWS, fetch))
 
     assert prov.search("q", max_results=1)[0].content == "Snippet 1."
@@ -125,7 +137,9 @@ def test_search_falls_back_to_snippet_when_page_is_a_bot_wall() -> None:
 
 def test_search_without_fetch_content_makes_one_request() -> None:
     seen: list[httpx.Request] = []
-    prov = TinyFishProvider(api_key="k", fetch_content=False, transport=_transport(seen, SEARCH_ROWS))
+    prov = TinyFishProvider(
+        api_key="k", fetch_content=False, transport=_transport(seen, SEARCH_ROWS)
+    )
 
     results = prov.search("q", max_results=10)
 
@@ -172,8 +186,16 @@ def test_search_does_not_follow_redirects() -> None:
 
 def test_fetch_returns_markdown_clipped_and_final_url() -> None:
     seen: list[httpx.Request] = []
-    fetch = {"results": [{"url": "https://example.com/p", "final_url": "https://example.com/p/",
-                          "title": "Page", "text": "  " + LONG_TEXT + "  "}]}
+    fetch = {
+        "results": [
+            {
+                "url": "https://example.com/p",
+                "final_url": "https://example.com/p/",
+                "title": "Page",
+                "text": "  " + LONG_TEXT + "  ",
+            }
+        ]
+    }
     prov = TinyFishProvider(api_key="k", max_characters=20, transport=_transport(seen, fetch=fetch))
 
     result = prov.fetch("https://example.com/p")
@@ -211,9 +233,7 @@ def test_search_matches_pages_by_final_url_and_batches_by_ten() -> None:
             return httpx.Response(200, json={"results": rows})
         urls = json.loads(request.content)["urls"]
         # The service echoes a normalised url; final_url still names the page asked for.
-        results = [
-            {"url": u + "/", "final_url": u, "title": "T", "text": LONG_TEXT} for u in urls
-        ]
+        results = [{"url": u + "/", "final_url": u, "title": "T", "text": LONG_TEXT} for u in urls]
         return httpx.Response(200, json={"results": results, "errors": []})
 
     prov = TinyFishProvider(api_key="k", transport=httpx.MockTransport(handler))
@@ -252,3 +272,27 @@ def test_fetch_takes_the_lone_result_when_its_url_was_normalised() -> None:
 
     assert result.url == "https://example.com/p"
     assert result.content == LONG_TEXT.strip()
+
+
+@pytest.mark.parametrize("key", ["tf-SECRET\rKEY", "tf-SECRET\nKEY", "tf-SECRÉTKEY", 12345])
+def test_malformed_key_is_rejected_without_echoing_it(key: Any) -> None:
+    with pytest.raises(RuntimeError, match="malformed") as excinfo:
+        TinyFishProvider(api_key=key)
+    assert "SECRET" not in str(excinfo.value) and "12345" not in str(excinfo.value)
+
+
+def test_key_from_env_is_stripped(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TINYFISH_API_KEY", " tf-test\n")
+    seen: list[httpx.Request] = []
+    TinyFishProvider(fetch_content=False, transport=_transport(seen, SEARCH_ROWS)).search("q")
+    assert seen[0].headers["X-API-Key"] == "tf-test"
+
+
+@pytest.mark.parametrize("status", [401, 402])
+def test_search_raises_when_page_reads_are_refused_for_key_or_credit(status: int) -> None:
+    seen: list[httpx.Request] = []
+    prov = TinyFishProvider(
+        api_key="k", transport=_transport(seen, SEARCH_ROWS, fetch_status=status)
+    )
+    with pytest.raises(httpx.HTTPStatusError):
+        prov.search("q")
