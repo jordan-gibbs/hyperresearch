@@ -12,9 +12,9 @@ shell. This module rewrites the frontmatter of a rendered Claude agent so the
 not read (it warns about them).
 
 What stays weaker than on Claude Code: Copilot has no separate Write and Edit
-tools, only `edit` (create + modify), so the patcher and polish auditor cannot
-be tool-locked to modifying existing files. The preamble below turns that lock
-into an instruction instead.
+tools, only `edit` (create + modify). The patcher and polish auditor are held
+to modifying existing files by a preToolUse hook (see `guard_decision`); the
+synthesizer and recommender lock is only the instruction below, as on Codex.
 """
 
 from __future__ import annotations
@@ -94,3 +94,97 @@ def agent_markdown_to_copilot(rendered: str) -> str:
 
     dumped = yaml.safe_dump(front, sort_keys=False, width=10_000, allow_unicode=True)
     return f"---\n{dumped}---\n{copilot_tool_discipline(claude_tools)}{body.lstrip(chr(10))}"
+
+
+# ---------------------------------------------------------------------------
+# Hooks (`.github/hooks/hyperresearch.json`)
+# ---------------------------------------------------------------------------
+
+HOOKS_FILE = ".github/hooks/hyperresearch.json"
+GUARD_SUBCOMMAND = "run copilot-guard"
+STOP_GATE_COMMAND = "run stop-gate --target copilot"
+
+# Roles the Claude install tool-locks to Read+Edit (no Write): they may modify
+# existing files but never create one. Copilot's `edit` tool also creates, so
+# the lock is enforced by denying the `create` tool for these agents.
+EDIT_ONLY_AGENTS = frozenset({"hyperresearch-patcher", "hyperresearch-polish-auditor"})
+
+
+def _hook_command(hpr_path: str, subcommand: str) -> str:
+    exe = hpr_path.replace("\\", "/")
+    if any(ch.isspace() for ch in exe):
+        exe = f'"{exe}"'
+    return f"{exe} {subcommand}"
+
+
+def build_hooks_config(hpr_path: str) -> dict:
+    """The hook file the installer owns: stop gate plus the subagent tool lock.
+
+    Each entry carries both shells: Copilot picks `powershell` on Windows and
+    `bash` elsewhere. A failing preToolUse hook denies the tool call, and the
+    file is usually committed, so a checkout without hyperresearch on the
+    path must not lose every tool: both commands swallow launch failures.
+    """
+
+    def entry(subcommand: str) -> dict:
+        cmd = _hook_command(hpr_path, subcommand)
+        return {
+            "type": "command",
+            "bash": f"{cmd} || true",
+            "powershell": f"try {{ & {cmd} }} catch {{ }}; exit 0",
+        }
+
+    guard = f"{GUARD_SUBCOMMAND} --hpr {_hook_command(hpr_path, '').strip()}"
+    return {
+        "version": 1,
+        "hooks": {
+            "agentStop": [entry(STOP_GATE_COMMAND)],
+            "preToolUse": [entry(guard)],
+        },
+    }
+
+
+WEB_TOOLS = frozenset({"web_fetch", "web_search", "webfetch", "websearch"})
+
+
+def vault_reminder(hpr_path: str) -> str:
+    """The Claude Code hook's reminder: check the vault before going to the web."""
+    return "\n".join([
+        "HYPERRESEARCH: A research knowledge base exists in this project.",
+        "",
+        "BEFORE searching the web, check existing research:",
+        f'  {hpr_path} search "<your query>" -j',
+        "",
+        "DO NOT use web_fetch for source pages. Use hyperresearch fetch instead:",
+        f'  {hpr_path} fetch "<url>" --tag <topic> -j',
+        "It runs a real headless browser, saves full content + screenshot, and "
+        "indexes for future sessions.",
+        "",
+        "After fetching, READ the content and FOLLOW LINKS to primary sources. Keep "
+        "fetching until you have the real sources, not just summaries.",
+        "",
+        "For multiple URLs, use subagents to fetch in parallel.",
+    ])
+
+
+def guard_decision(payload: dict, hpr_path: str = "hyperresearch", has_vault: bool = False) -> dict | None:
+    """PreToolUse output: deny file creation by the edit-only roles, remind on web tools.
+
+    Works on both field spellings Copilot sends (`toolName`/`agentType` and the
+    Claude-style `tool_name`/`agent_type`). The main agent has no agent type
+    and is never restricted. The vault reminder mirrors the Claude Code hook
+    and is sent only when the project has a vault.
+    """
+    agent = payload.get("agentType") or payload.get("agent_type")
+    tool = str(payload.get("toolName") or payload.get("tool_name") or "").lower()
+    if agent in EDIT_ONLY_AGENTS and tool in ("create", "write"):
+        return {
+            "permissionDecision": "deny",
+            "permissionDecisionReason": (
+                f"{agent} may only make surgical edits to existing files; it may not "
+                "create files. Edit the file your task names instead."
+            ),
+        }
+    if has_vault and tool in WEB_TOOLS:
+        return {"additionalContext": vault_reminder(hpr_path)}
+    return None

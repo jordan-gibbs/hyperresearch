@@ -276,11 +276,11 @@ HYPERRESEARCH_COPILOT_BLURB = """
 
 **Run a research session with the `hyperresearch` skill** (`/hyperresearch <query>` or ask for deep research). The entry skill at `.github/skills/hyperresearch/SKILL.md` is a thin ROUTER for the V8 16-step pipeline; each step is its own skill (`hyperresearch-1-decompose` … `hyperresearch-16-readability-audit`). Load each step with the `skill` tool, one at a time, recording each step with `{hpr} run step`.
 
-**Never answer a research request inline.** The deliverable is `research/notes/final_report_<vault_tag>.md`, produced by running the pipeline to the end. There is no stop gate on Copilot CLI: check `{hpr} run status -j` before ending a session and finish with `{hpr} run finish <vault_tag> -j`.
+**Never answer a research request inline.** The deliverable is `research/notes/final_report_<vault_tag>.md`, produced by running the pipeline to the end. A stop hook (`.github/hooks/hyperresearch.json` runs `{hpr} run stop-gate --target copilot`) blocks ending the session while the newest run is mid-pipeline; set `HYPERRESEARCH_STOP_GATE=0` to disable it. Finish with `{hpr} run finish <vault_tag> -j`.
 
-Subagents are custom agents in `.github/agents/hyperresearch-*.agent.md`. Spawn them with the `task` tool only where a step says to, by name; spawn parallel ones in a single turn. Subagents cannot spawn subagents.
+Subagents are custom agents in `.github/agents/hyperresearch-*.agent.md`. Spawn them with the `task` tool only where a step says to, by name; spawn parallel ones in a single turn. Subagents cannot spawn subagents. A preToolUse hook in the same file denies file creation by the patcher and polish auditor (they may only edit existing files) and reminds you to check the vault before `web_fetch`.
 
-Research needs the shell and the network. Non-interactive runs need `copilot -p "<query>" --allow-all-tools --allow-all-urls` (or `--yolo` in a throwaway directory). The browser-fetcher agent is not available here: blocked fetches stay queued (`{hpr} escalation list --status queued -j`) and are listed for the human in the final message.
+Research needs the shell and the network. Copilot loads repo hooks only from a trusted folder, so non-interactive runs need `copilot -p "<query>" --trust-folder --allow-all-tools --allow-all-urls`. Avoid `--yolo` and `COPILOT_ALLOW_ALL`: they bypass the subagent tool lock. The browser-fetcher agent is not available here: blocked fetches stay queued (`{hpr} escalation list --status queued -j`) and are listed for the human in the final message.
 
 ### Run management
 

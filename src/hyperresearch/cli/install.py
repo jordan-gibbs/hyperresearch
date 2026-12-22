@@ -387,9 +387,11 @@ def install(
                 "[bold]/hyperresearch <query>[/]."
             )
             console.print(
-                "[dim]Non-interactive: copilot -p \"<query>\" --allow-all-tools --allow-all-urls. "
-                "No stop gate or PreToolUse hook is installed; the browser-fetcher agent is "
-                "not available.[/]"
+                "[dim]Non-interactive: copilot -p \"<query>\" --trust-folder --allow-all-tools "
+                "--allow-all-urls. Copilot loads .github/hooks/hyperresearch.json (stop gate, "
+                "patcher/polish-auditor tool lock) only from a trusted folder; avoid --yolo and "
+                "COPILOT_ALLOW_ALL, which bypass the subagent lock. The browser-fetcher agent "
+                "is not available.[/]"
             )
         console.print("[dim]Tip: Run 'hyperresearch setup' for interactive configuration (profile, stealth, etc.)[/]")
 

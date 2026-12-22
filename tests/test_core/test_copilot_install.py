@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import yaml
 
 from hyperresearch.core import copilot
@@ -55,7 +57,7 @@ def test_install_writes_github_tree(tmp_path):
     assert (tmp_path / ".github" / "skills" / "hyperresearch" / "SKILL.md").is_file()
     steps = list((tmp_path / ".github" / "skills").glob("hyperresearch-*/SKILL.md"))
     assert len(steps) >= 16
-    # Nothing leaks into the Claude or Codex locations, and no hook is written.
+    # Nothing leaks into the Claude or Codex locations.
     assert not (tmp_path / ".claude").exists()
     assert not (tmp_path / ".codex").exists()
     assert installed_platforms(tmp_path) == ["copilot"]
@@ -118,3 +120,65 @@ def test_docs_go_to_copilot_instructions(tmp_path):
     text = (tmp_path / ".github" / "copilot-instructions.md").read_text("utf-8")
     assert ".github/agents/hyperresearch-*.agent.md" in text
     assert not (tmp_path / "CLAUDE.md").exists()
+
+
+def test_install_writes_hooks_file_idempotently(tmp_path):
+    install_hooks(tmp_path, hpr_path="/opt/hpr", platform="copilot")
+    hooks_path = tmp_path / ".github" / "hooks" / "hyperresearch.json"
+    config = json.loads(hooks_path.read_text("utf-8"))
+    assert config["version"] == 1
+    stop = config["hooks"]["agentStop"][0]
+    guard = config["hooks"]["preToolUse"][0]
+    assert "/opt/hpr run stop-gate --target copilot" in stop["bash"]
+    assert "/opt/hpr run copilot-guard" in guard["bash"]
+    # A failing preToolUse hook denies the call, so launch failures are swallowed.
+    assert guard["bash"].endswith("|| true")
+    assert guard["powershell"].endswith("exit 0")
+
+    actions = install_hooks(tmp_path, hpr_path="/opt/hpr", platform="copilot")
+    assert not [a for a in actions if "hooks" in a]
+
+
+def test_install_leaves_foreign_hooks_file_alone(tmp_path):
+    hooks_path = tmp_path / ".github" / "hooks" / "hyperresearch.json"
+    hooks_path.parent.mkdir(parents=True)
+    hooks_path.write_text('{"version": 1, "hooks": {}}', "utf-8")
+
+    actions = install_hooks(tmp_path, platform="copilot")
+
+    assert hooks_path.read_text("utf-8") == '{"version": 1, "hooks": {}}'
+    assert any("NOT installed" in a for a in actions)
+
+
+def test_guard_denies_create_for_edit_only_roles():
+    deny = copilot.guard_decision(
+        {"toolName": "create", "agentType": "hyperresearch-patcher", "toolArgs": {}}
+    )
+    assert deny and deny["permissionDecision"] == "deny"
+    # Claude-style field names are accepted too.
+    assert copilot.guard_decision(
+        {"tool_name": "create", "agent_type": "hyperresearch-polish-auditor"}
+    )
+    # Edits, other roles and the main agent are untouched.
+    assert copilot.guard_decision({"toolName": "edit", "agentType": "hyperresearch-patcher"}) is None
+    assert copilot.guard_decision({"toolName": "create", "agentType": "hyperresearch-synthesizer"}) is None
+    assert copilot.guard_decision({"toolName": "create"}) is None
+
+
+def test_guard_reminds_about_vault_before_web_tools():
+    web = {"toolName": "web_fetch", "agentType": "hyperresearch-fetcher"}
+    out = copilot.guard_decision(web, hpr_path="/opt/hpr", has_vault=True)
+    assert out and "/opt/hpr search" in out["additionalContext"]
+    assert copilot.guard_decision(web, has_vault=False) is None
+    assert copilot.guard_decision({"toolName": "shell"}, has_vault=True) is None
+
+
+def test_stop_gate_points_copilot_at_skill_file(tmp_vault):
+    from hyperresearch.core.codex import stop_gate_decision
+    from hyperresearch.core.runs import init_run, set_step
+
+    init_run(tmp_vault, "gate-run")
+    set_step(tmp_vault, "gate-run", "1", "done")
+    decision = stop_gate_decision(tmp_vault, platform="copilot")
+    assert decision and decision["decision"] == "block"
+    assert ".github/skills/hyperresearch-2-width-sweep/SKILL.md" in decision["reason"]

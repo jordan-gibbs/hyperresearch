@@ -3688,8 +3688,8 @@ def install_hooks(
             lambda: _prune_stale_codex_agents(vault_root),
         ])
     if platform == COPILOT:
-        # No PreToolUse/Stop hook yet: Copilot's hook protocol is unverified.
         return _run_installers([
+            lambda: _install_copilot_hooks(vault_root, hpr_path),
             lambda: _install_hyperresearch_skill(vault_root, hpr_path),
             lambda: _install_hyperresearch_step_skills(vault_root, hpr_path),
             *agents,
@@ -4104,6 +4104,39 @@ def _install_codex_stop_hook(vault_root: Path, hpr_path: str) -> str | None:
             "the Codex sandbox to add it"
         )
     return "Codex: .codex/hooks.json (Stop hook: run stop-gate)"
+
+
+def _install_copilot_hooks(vault_root: Path, hpr_path: str) -> str | None:
+    """Write .github/hooks/hyperresearch.json (stop gate + subagent tool lock).
+
+    The file is ours alone. One that exists without our commands was written by
+    hand, so it is left untouched. Copilot loads repo hooks only from a
+    trusted folder; the install summary says so.
+    """
+    from hyperresearch.core.copilot import (
+        GUARD_SUBCOMMAND,
+        HOOKS_FILE,
+        STOP_GATE_COMMAND,
+        build_hooks_config,
+    )
+
+    hooks_path = vault_root / HOOKS_FILE
+    rendered = json.dumps(build_hooks_config(hpr_path), indent=2) + "\n"
+    if hooks_path.exists():
+        try:
+            current = hooks_path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            return f"Copilot CLI: {HOOKS_FILE} could not be read ({exc}); hooks NOT installed"
+        if current == rendered:
+            return None
+        if GUARD_SUBCOMMAND not in current and STOP_GATE_COMMAND not in current:
+            return (
+                f"Copilot CLI: {HOOKS_FILE} exists and is not ours, so the stop gate and "
+                "subagent tool lock were NOT installed. Move it aside, then re-run install"
+            )
+    hooks_path.parent.mkdir(parents=True, exist_ok=True)
+    hooks_path.write_text(rendered, encoding="utf-8", newline="\n")
+    return f"Copilot CLI: {HOOKS_FILE} (stop gate + patcher/polish-auditor tool lock)"
 
 
 def _install_researcher_agent(vault_root: Path, hpr_path: str) -> str | None:
