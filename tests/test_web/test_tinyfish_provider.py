@@ -288,7 +288,7 @@ def test_key_from_env_is_stripped(monkeypatch: pytest.MonkeyPatch) -> None:
     assert seen[0].headers["X-API-Key"] == "tf-test"
 
 
-@pytest.mark.parametrize("status", [401, 402])
+@pytest.mark.parametrize("status", [401, 402, 403])
 def test_search_raises_when_page_reads_are_refused_for_key_or_credit(status: int) -> None:
     seen: list[httpx.Request] = []
     prov = TinyFishProvider(

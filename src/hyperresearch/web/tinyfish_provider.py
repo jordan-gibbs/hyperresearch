@@ -128,8 +128,8 @@ class TinyFishProvider:
                 resp.raise_for_status()
                 payload = resp.json()
             except httpx.HTTPStatusError as exc:
-                # A bad key or an empty wallet must not pass as "snippets only".
-                if exc.response.status_code in (401, 402):
+                # Key or credit refusals must not pass as "snippets only".
+                if exc.response.status_code in (401, 402, 403):
                     raise
                 continue
             except (httpx.HTTPError, ValueError):
