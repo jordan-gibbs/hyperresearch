@@ -274,7 +274,12 @@ def get_provider(
 
         return OutcrawlProvider()
 
+    if name == "tinyfish":
+        from hyperresearch.web.tinyfish_provider import TinyFishProvider
+
+        return TinyFishProvider()
+
     raise ValueError(
         f"Unknown web provider: {name!r}. "
-        "Available: builtin, crawl4ai, exa, tavily, firecrawl, parallel, serply, keenable, specstream, webrouter, sofya, outcrawl"
+        "Available: builtin, crawl4ai, exa, tavily, firecrawl, parallel, serply, keenable, specstream, webrouter, sofya, outcrawl, tinyfish"
     )
