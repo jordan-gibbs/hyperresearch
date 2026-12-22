@@ -1,4 +1,4 @@
-"""Agent runtimes hyperresearch installs into — Claude Code and OpenAI Codex.
+"""Agent runtimes hyperresearch installs into — Claude Code, OpenAI Codex and GitHub Copilot CLI.
 
 The pipeline prompts are shared; each platform differs in where its files
 live and how the orchestrator loads a step or spawns a subagent:
@@ -11,8 +11,14 @@ live and how the orchestrator loads a step or spawns a subagent:
                    Codex caps the skill listing and has no documented
                    skill-to-skill invocation. Subagents are TOML files in
                    `.codex/agents/`.
+    Copilot CLI  — the Claude Code layout under `.github/`: step procedures are
+                   skills (`.github/skills/<name>/SKILL.md`) loaded with the
+                   skill tool; subagents are `.github/agents/<name>.agent.md`
+                   spawned with the task tool. Agent `tools:` are translated to
+                   Copilot's tool names (core/copilot.py).
 
-Templates branch on the `platform` render variable (see core/render.py).
+Templates branch on the `platform` render variable (see core/render.py); only
+`codex` has its own branches, so Copilot renders like Claude Code.
 """
 
 from __future__ import annotations
@@ -22,7 +28,8 @@ from pathlib import PurePosixPath
 
 CLAUDE = "claude"
 CODEX = "codex"
-PLATFORMS: tuple[str, ...] = (CLAUDE, CODEX)
+COPILOT = "copilot"
+PLATFORMS: tuple[str, ...] = (CLAUDE, CODEX, COPILOT)
 
 
 class PlatformError(ValueError):
@@ -37,9 +44,13 @@ def check_platform(name: str) -> str:
 
 
 def resolve_targets(target: str) -> list[str]:
-    """`--target` value -> platforms to install: claude | codex | all."""
+    """`--target` value -> platforms to install: claude | codex | copilot | all.
+
+    `all` is Claude Code + Codex, the original pair; Copilot is opt-in because
+    it writes under `.github/`, which repositories often use for other things.
+    """
     if target == "all":
-        return list(PLATFORMS)
+        return [CLAUDE, CODEX]
     return [check_platform(target)]
 
 
@@ -71,6 +82,14 @@ PATHS: dict[str, PlatformPaths] = {
         agent_suffix=".toml",
         docs_file="AGENTS.md",
         label="Codex",
+    ),
+    COPILOT: PlatformPaths(
+        skills_dir=PurePosixPath(".github/skills"),
+        steps_dir=PurePosixPath(".github/skills"),
+        agents_dir=PurePosixPath(".github/agents"),
+        agent_suffix=".agent.md",
+        docs_file=".github/copilot-instructions.md",
+        label="Copilot CLI",
     ),
 }
 

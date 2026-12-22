@@ -247,8 +247,10 @@ def _codex_step_file(skill: str | None) -> str | None:
 
 
 @app.command("stop-gate", hidden=True)
-def run_stop_gate() -> None:
-    """Codex Stop hook: block ending the session while the newest run is mid-pipeline.
+def run_stop_gate(
+    target: str = typer.Option("codex", "--target", help="Hook host: codex or copilot"),
+) -> None:
+    """Stop hook (Codex, Copilot CLI): block ending the session mid-pipeline.
 
     Reads the hook's JSON input on stdin. Prints one
     `{"decision": "block", "reason": ...}` object when the newest run is
@@ -286,7 +288,44 @@ def run_stop_gate() -> None:
             vault = Vault.discover(start)
         except VaultError:
             return
-        decision = stop_gate_decision(vault)
+        decision = stop_gate_decision(vault, platform=target)
+        if decision is not None:
+            sys.stdout.write(json.dumps(decision) + "\n")
+            sys.stdout.flush()
+    except Exception:
+        return
+
+
+@app.command("copilot-guard", hidden=True)
+def run_copilot_guard(
+    hpr: str = typer.Option("hyperresearch", "--hpr", help="CLI path quoted in the reminder"),
+) -> None:
+    """Copilot CLI preToolUse hook: edit-only role lock and vault-check reminder.
+
+    Reads the hook's JSON input on stdin. Prints a permissionDecision deny
+    object when the patcher or polish auditor tries to create a file, or an
+    additionalContext reminder before a web tool in a project with a vault;
+    prints nothing otherwise. Always exits 0 and never raises, because a
+    failing preToolUse hook would deny the tool call.
+    """
+    import sys
+    from pathlib import Path
+
+    try:
+        from hyperresearch.core.copilot import guard_decision
+        from hyperresearch.core.vault import Vault
+
+        raw = sys.stdin.read() if sys.stdin is not None else ""
+        payload = json.loads(raw) if raw.strip() else {}
+        if not isinstance(payload, dict):
+            return
+        cwd = payload.get("cwd")
+        try:
+            Vault.discover(Path(cwd) if isinstance(cwd, str) and cwd else None)
+            has_vault = True
+        except VaultError:
+            has_vault = False
+        decision = guard_decision(payload, hpr_path=hpr, has_vault=has_vault)
         if decision is not None:
             sys.stdout.write(json.dumps(decision) + "\n")
             sys.stdout.flush()

@@ -66,7 +66,7 @@ manuscript version with [scholarly metadata filters](docs/source-search.md).
 
 ## Install
 
-Works in **Claude Code** and **OpenAI Codex**: same pipeline, same vault.
+Works in **Claude Code**, **OpenAI Codex** and **GitHub Copilot CLI**: same pipeline, same vault.
 
 ```bash
 cd your-project
@@ -74,9 +74,10 @@ pip install hyperresearch
 
 hyperresearch install                    # Claude Code, then: /hyperresearch <anything>
 hyperresearch install . --target codex   # OpenAI Codex, then: $hyperresearch <anything>
+hyperresearch install . --target copilot # GitHub Copilot CLI, then: /hyperresearch <anything>
 ```
 
-`--target all` installs both side by side. Codex sessions need write access and network, [see below](#codex).
+`--target all` installs Claude Code and Codex side by side (Copilot is opt-in). Codex sessions need write access and network, [see below](#codex); Copilot notes are in [GitHub Copilot CLI](#github-copilot-cli).
 
 Prefer a plugin or a single skill? Each route below installs one bootstrap skill, `deep-research`, that sets the pipeline up in the current project on first use. It still needs `pip install hyperresearch`.
 
@@ -135,6 +136,27 @@ What is different on Codex:
 - **No browser lane.** Codex has no Claude-in-Chrome equivalent, so fetches blocked by a login wall or bot wall stay in the escalation queue, and the final message lists them for you.
 - **Tool locks are instructions, not enforcement.** Codex custom agents have no per-agent tool allowlist. The patcher and polish auditor are told to make surgical edits only, but nothing stops them from doing more.
 - **A Stop hook guards the pipeline.** `hyperresearch run stop-gate` blocks the session from ending while the newest run is mid-pipeline, so Codex cannot quietly answer inline and stop. Codex runs a project's hooks only after you trust them.
+
+### GitHub Copilot CLI
+
+The same pipeline runs on the [GitHub Copilot CLI](https://docs.github.com/copilot/concepts/agents/about-copilot-cli). Copilot uses the Claude Code layout under `.github/`, so the prompts are shared with Claude Code.
+
+```bash
+pip install hyperresearch && hyperresearch install . --target copilot
+copilot          # then: /hyperresearch <question>
+```
+
+This installs the entry skill and the 18 step skills in `.github/skills/`, the subagents as `.github/agents/hyperresearch-*.agent.md`, a block in `.github/copilot-instructions.md`, and the hooks in `.github/hooks/hyperresearch.json`. Research needs the shell and the network; for `copilot -p` add `--trust-folder --allow-all-tools --allow-all-urls`.
+
+What is different on Copilot CLI:
+
+- **Agent tools are translated.** Copilot ignores Claude tool names such as `Bash` and `WebSearch`, which would leave every subagent without a shell. The installer rewrites each agent's `tools:` to Copilot's names (`shell`, `read`, `edit`, `web`, `agent`) and drops the `model:` field, so subagents run on the session's model.
+- **No browser lane.** Same as Codex: blocked fetches stay in the escalation queue and are listed for you.
+- **A Stop hook guards the pipeline**, as on Codex: `hyperresearch run stop-gate --target copilot` blocks the session from ending while the newest run is mid-pipeline. `HYPERRESEARCH_STOP_GATE=0` disables it. (Claude Code has no stop gate.)
+- **The patcher and polish-auditor lock is enforced.** Claude Code gives them `Read, Edit` only. Copilot's single `edit` tool also creates files, so a `preToolUse` hook denies the `create` tool for those two agents. The synthesizer and recommender (`Read, Write` on Claude Code) are held to their role by instruction only, as on Codex.
+- **The vault-check reminder is kept.** Claude Code's PreToolUse hook reminds agents to search the vault before the web; the same `preToolUse` hook sends that reminder (`additionalContext`) before `web_fetch`, for the main agent and for subagents.
+- **Hooks need a trusted folder, and `--yolo` bypasses the lock.** Copilot loads repo hooks only from a trusted folder (accept the prompt, or pass `--trust-folder` for one `-p` session). `--yolo` and `COPILOT_ALLOW_ALL=true` skip hooks for subagent tool calls, so the lock is not enforced there. The hook never fails the tool call if `hyperresearch` is missing from the machine.
+- **Not in `--target all`**, because it writes under `.github/`.
 
 ### Community ports
 

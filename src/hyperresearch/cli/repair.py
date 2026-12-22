@@ -259,6 +259,8 @@ def repair(
         modified = inject_agent_docs(vault.root)
         if "codex" in installed_platforms(vault.root):
             modified += inject_agent_docs(vault.root, platform="codex")
+        if "copilot" in installed_platforms(vault.root):
+            modified += inject_agent_docs(vault.root, platform="copilot")
         report["agent_docs"] = modified
         if not json_output:
             if modified:

@@ -356,14 +356,17 @@ _ACTIVE_STATUSES = ("running",)
 STOP_GATE_ENV = "HYPERRESEARCH_STOP_GATE"
 
 
-def stop_gate_decision(vault, now: datetime | None = None) -> dict | None:
+def stop_gate_decision(
+    vault, now: datetime | None = None, platform: str = "codex"
+) -> dict | None:
     """The Stop hook's block decision for the newest run in `vault`, or None.
 
     Blocks only when the newest run is active, touched within
-    STOP_GATE_WINDOW, and still has a next step.
+    STOP_GATE_WINDOW, and still has a next step. `platform` picks where the
+    step procedures live ("codex" or "copilot").
     """
     from hyperresearch.core.hooks import step_skill_slug
-    from hyperresearch.core.platforms import CODEX, paths_for
+    from hyperresearch.core.platforms import CODEX, COPILOT, paths_for
     from hyperresearch.core.runs import list_runs, run_resume_position
 
     runs = list_runs(vault)
@@ -386,7 +389,10 @@ def stop_gate_decision(vault, now: datetime | None = None) -> dict | None:
     if next_step is None:
         return None
     skill = step_skill_slug(next_step) or f"step {next_step}"
-    step_file = f"{paths_for(CODEX).steps_dir}/{skill}.md"
+    if platform == COPILOT:
+        step_file = f"{paths_for(COPILOT).steps_dir}/{skill}/SKILL.md"
+    else:
+        step_file = f"{paths_for(CODEX).steps_dir}/{skill}.md"
     tag = manifest.get("vault_tag", "the current run")
     return {
         "decision": "block",

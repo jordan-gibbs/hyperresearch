@@ -134,6 +134,8 @@ def config_agent_docs(
     modified = inject_agent_docs(vault.root)
     if "codex" in installed_platforms(vault.root):
         modified += inject_agent_docs(vault.root, platform="codex")
+    if "copilot" in installed_platforms(vault.root):
+        modified += inject_agent_docs(vault.root, platform="copilot")
 
     if json_output:
         output(success({"modified": modified}, vault=str(vault.root)), json_mode=True)
