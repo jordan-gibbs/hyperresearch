@@ -1,8 +1,8 @@
 """Install command — one-step setup: vault init + agent hooks + docs injection.
 
 `--target` picks the agent runtime(s): claude (Claude Code, the default),
-codex (OpenAI Codex CLI), or all. See core/platforms.py for where each
-platform's files land.
+codex (OpenAI Codex CLI), copilot (GitHub Copilot CLI), or all (claude + codex).
+See core/platforms.py for where each platform's files land.
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ def install(
         "claude",
         "--target",
         "-t",
-        help="Agent runtime to install for: claude (Claude Code), codex (OpenAI Codex CLI), or all. Applies to normal, --global, and --steps-only installs.",
+        help="Agent runtime to install for: claude (Claude Code), codex (OpenAI Codex CLI), copilot (GitHub Copilot CLI), or all (claude + codex). Applies to normal, --global, and --steps-only installs.",
     ),
 ) -> None:
     """Install hyperresearch: init vault + inject agent docs + install agent hooks/skills."""
@@ -58,7 +58,13 @@ def install(
         install_global_hooks,
         install_hooks,
     )
-    from hyperresearch.core.platforms import CODEX, PlatformError, paths_for, resolve_targets
+    from hyperresearch.core.platforms import (
+        CODEX,
+        COPILOT,
+        PlatformError,
+        paths_for,
+        resolve_targets,
+    )
     from hyperresearch.core.profiles import ProfileError
     from hyperresearch.core.vault import Vault, VaultError
 
@@ -66,7 +72,7 @@ def install(
     try:
         targets = resolve_targets(target)
     except PlatformError:
-        msg = f"Unknown target '{target}'. Available: claude, codex, all"
+        msg = f"Unknown target '{target}'. Available: claude, codex, copilot, all"
         if json_output:
             output(error(msg, "UNKNOWN_TARGET"), json_mode=True)
         else:
@@ -234,6 +240,11 @@ def install(
                     f"[green]Global install (Codex):[/] {home}/.agents/skills/hyperresearch/ "
                     f"+ {home}/.codex/agents/"
                 )
+            elif platform == COPILOT:
+                console.print(
+                    f"[green]Global install (Copilot CLI):[/] {home}/.github/skills/hyperresearch/ "
+                    f"+ {home}/.github/agents/"
+                )
             else:
                 console.print(f"[green]Global install:[/] {home}/.claude/")
             if actions:
@@ -260,6 +271,12 @@ def install(
                 "never modified.[/]"
             )
             _print_codex_exec_hint()
+        if COPILOT in targets:
+            console.print(
+                "\n[bold]Ready.[/] hyperresearch is now available in every Copilot CLI session. "
+                "[dim]~/.github/ is only read by Copilot CLI when it is your config home; "
+                "prefer a per-project install if the skill does not appear.[/]"
+            )
         return
 
     root = Path(path).resolve()
@@ -364,6 +381,16 @@ def install(
                 "\n[bold]Ready (Codex).[/] Start a research run with [bold]$hyperresearch <query>[/]."
             )
             _print_codex_exec_hint()
+        if COPILOT in targets:
+            console.print(
+                "\n[bold]Ready (Copilot CLI).[/] Start a research run with "
+                "[bold]/hyperresearch <query>[/]."
+            )
+            console.print(
+                "[dim]Non-interactive: copilot -p \"<query>\" --allow-all-tools --allow-all-urls. "
+                "No stop gate or PreToolUse hook is installed; the browser-fetcher agent is "
+                "not available.[/]"
+            )
         console.print("[dim]Tip: Run 'hyperresearch setup' for interactive configuration (profile, stealth, etc.)[/]")
 
 

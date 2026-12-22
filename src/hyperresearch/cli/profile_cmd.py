@@ -156,6 +156,8 @@ def profile_use(
     # A project also installed for Codex gets its Codex files re-rendered too.
     if "codex" in installed_platforms(vault.root):
         actions += install_hooks(vault.root, hpr_path=hpr_path, profile=name, platform="codex")
+    if "copilot" in installed_platforms(vault.root):
+        actions += install_hooks(vault.root, hpr_path=hpr_path, profile=name, platform="copilot")
 
     data = {
         "gear": name,

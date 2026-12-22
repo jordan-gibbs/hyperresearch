@@ -3637,7 +3637,7 @@ def _agent_installers(platform: str) -> list:
         _install_browser_fetcher_agent,
         _install_cite_checker_agent,
     ]
-    if platform == "codex":
+    if platform in ("codex", "copilot"):
         installers.remove(_install_browser_fetcher_agent)
     return installers
 
@@ -3670,7 +3670,7 @@ def install_hooks(
       dialectic-critic + depth-critic + width-critic + instruction-critic (Layer 5),
       patcher (Layer 6), polish-auditor (Layer 7).
     """
-    from hyperresearch.core.platforms import CODEX, check_platform
+    from hyperresearch.core.platforms import CODEX, COPILOT, check_platform
 
     check_platform(platform)
     config_path = vault_root / ".hyperresearch" / "config.toml"
@@ -3686,6 +3686,14 @@ def install_hooks(
             lambda: _install_hyperresearch_step_skills(vault_root, hpr_path),
             *agents,
             lambda: _prune_stale_codex_agents(vault_root),
+        ])
+    if platform == COPILOT:
+        # No PreToolUse/Stop hook yet: Copilot's hook protocol is unverified.
+        return _run_installers([
+            lambda: _install_hyperresearch_skill(vault_root, hpr_path),
+            lambda: _install_hyperresearch_step_skills(vault_root, hpr_path),
+            *agents,
+            lambda: _prune_stale_copilot_agents(vault_root),
         ])
     return _run_installers([
         lambda: _install_claude_hook(vault_root, hpr_path),
@@ -3730,7 +3738,7 @@ def install_global_hooks(
     Also prunes any hyperresearch-N-* step-skill dirs left in ~/.claude/skills/
     by older versions (≤0.8.2 used to install step skills globally).
     """
-    from hyperresearch.core.platforms import CODEX, check_platform
+    from hyperresearch.core.platforms import CODEX, COPILOT, check_platform
 
     check_platform(platform)
     if home is None:
@@ -3745,6 +3753,12 @@ def install_global_hooks(
             lambda: _install_hyperresearch_skill(home, hpr_path),
             *agents,
             lambda: _prune_stale_codex_agents(home),
+        ])
+    if platform == COPILOT:
+        return _run_installers([
+            lambda: _install_hyperresearch_skill(home, hpr_path),
+            *agents,
+            lambda: _prune_stale_copilot_agents(home),
         ])
     return _run_installers([
         lambda: _install_hyperresearch_skill(home, hpr_path),
@@ -3874,6 +3888,8 @@ def _write_agent_file(
     """
     if _platform() == "codex":
         return _write_codex_agent_file(vault_root, filename, content, label)
+    if _platform() == "copilot":
+        return _write_copilot_agent_file(vault_root, filename, content, label)
 
     agents_dir = vault_root / ".claude" / "agents"
     agents_dir.mkdir(parents=True, exist_ok=True)
@@ -3888,6 +3904,62 @@ def _write_agent_file(
 
     agent_path.write_text(content, encoding="utf-8")
     return f"Claude Code: .claude/agents/{filename} ({label})"
+
+
+def _copilot_agent_filename(claude_filename: str) -> str:
+    return Path(claude_filename).stem + ".agent.md"
+
+
+def _write_copilot_agent_file(
+    vault_root: Path, filename: str, content: str, label: str
+) -> str | None:
+    """Translate one agent template to .github/agents/<name>.agent.md."""
+    from hyperresearch.core.copilot import agent_markdown_to_copilot
+    from hyperresearch.core.platforms import COPILOT, paths_for
+
+    paths = paths_for(COPILOT)
+    agent_name = _copilot_agent_filename(filename)
+    rendered = agent_markdown_to_copilot(_render_installed(content))
+
+    agents_dir = vault_root / paths.agents_dir
+    agents_dir.mkdir(parents=True, exist_ok=True)
+    agent_path = agents_dir / agent_name
+    if agent_path.exists() and agent_path.read_text(encoding="utf-8") == rendered:
+        return None
+    agent_path.write_text(rendered, encoding="utf-8", newline="\n")
+    return f"Copilot CLI: {paths.agents_dir}/{agent_name} ({label})"
+
+
+def _prune_stale_copilot_agents(root: Path) -> str | None:
+    """Delete hyperresearch-*.agent.md files we wrote that left the roster.
+
+    Only files carrying our provenance header are removed; a same-named file
+    the user wrote by hand is left alone.
+    """
+    from hyperresearch.core.platforms import COPILOT, paths_for
+
+    agents_dir = root / paths_for(COPILOT).agents_dir
+    if not agents_dir.is_dir():
+        return None
+    expected = {
+        _copilot_agent_filename(_AGENT_FILENAMES[fn.__name__])
+        for fn in _agent_installers(COPILOT)
+    }
+    pruned: list[str] = []
+    for child in sorted(agents_dir.glob("hyperresearch-*.agent.md")):
+        if child.name in expected or not child.is_file():
+            continue
+        try:
+            head = child.read_text(encoding="utf-8", errors="replace")[:800]
+        except OSError:
+            continue
+        if "rendered from profile" not in head:
+            continue
+        child.unlink()
+        pruned.append(child.name)
+    if not pruned:
+        return None
+    return f"Copilot CLI: pruned stale agents: {', '.join(pruned)}"
 
 
 # `model: << p.models.<role> >>` in an agent template names its ModelMap role;
@@ -4385,13 +4457,16 @@ def _install_hyperresearch_skill(vault_root: Path, hpr_path: str = "hyperresearc
     if _platform() == "codex":
         return _install_codex_entry_skill(vault_root, content)
 
-    skill_dir = vault_root / ".claude" / "skills" / "hyperresearch"
+    from hyperresearch.core.platforms import paths_for
+
+    paths = paths_for(_platform())
+    skill_dir = vault_root / paths.skills_dir / "hyperresearch"
     skill_dir.mkdir(parents=True, exist_ok=True)
     dest_path = skill_dir / "SKILL.md"
     if dest_path.exists() and dest_path.read_text(encoding="utf-8") == content:
         return None
     dest_path.write_text(content, encoding="utf-8")
-    return "Claude Code: .claude/skills/hyperresearch/SKILL.md (/hyperresearch trigger)"
+    return f"{paths.label}: {paths.skills_dir}/hyperresearch/SKILL.md (/hyperresearch trigger)"
 
 
 def _install_codex_entry_skill(root: Path, content: str) -> str | None:
@@ -4492,7 +4567,10 @@ def _install_hyperresearch_step_skills(
     if _platform() == "codex":
         return _install_codex_step_files(vault_root, hpr_path)
 
-    skills_root = vault_root / ".claude" / "skills"
+    from hyperresearch.core.platforms import paths_for
+
+    paths = paths_for(_platform())
+    skills_root = vault_root / paths.skills_dir
     skills_root.mkdir(parents=True, exist_ok=True)
 
     expected = set(_HYPERRESEARCH_STEP_SKILLS)
@@ -4539,7 +4617,7 @@ def _install_hyperresearch_step_skills(
         parts.append(f"{len(installed)} step skills: {', '.join(installed)}")
     if pruned:
         parts.append(f"pruned: {', '.join(pruned)}")
-    return f"Claude Code: .claude/skills/hyperresearch-N-*/SKILL.md ({'; '.join(parts)})"
+    return f"{paths.label}: {paths.skills_dir}/hyperresearch-N-*/SKILL.md ({'; '.join(parts)})"
 
 
 def _install_codex_step_files(root: Path, hpr_path: str = "hyperresearch") -> str | None:

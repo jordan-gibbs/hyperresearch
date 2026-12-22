@@ -66,7 +66,7 @@ manuscript version with [scholarly metadata filters](docs/source-search.md).
 
 ## Install
 
-Works in **Claude Code** and **OpenAI Codex**: same pipeline, same vault.
+Works in **Claude Code**, **OpenAI Codex** and **GitHub Copilot CLI**: same pipeline, same vault.
 
 ```bash
 cd your-project
@@ -74,9 +74,10 @@ pip install hyperresearch
 
 hyperresearch install                    # Claude Code, then: /hyperresearch <anything>
 hyperresearch install . --target codex   # OpenAI Codex, then: $hyperresearch <anything>
+hyperresearch install . --target copilot # GitHub Copilot CLI, then: /hyperresearch <anything>
 ```
 
-`--target all` installs both side by side. Codex sessions need write access and network, [see below](#codex).
+`--target all` installs Claude Code and Codex side by side (Copilot is opt-in). Codex sessions need write access and network, [see below](#codex); Copilot notes are in [GitHub Copilot CLI](#github-copilot-cli).
 
 Prefer a plugin or a single skill? Each route below installs one bootstrap skill, `deep-research`, that sets the pipeline up in the current project on first use. It still needs `pip install hyperresearch`.
 
@@ -135,6 +136,25 @@ What is different on Codex:
 - **No browser lane.** Codex has no Claude-in-Chrome equivalent, so fetches blocked by a login wall or bot wall stay in the escalation queue, and the final message lists them for you.
 - **Tool locks are instructions, not enforcement.** Codex custom agents have no per-agent tool allowlist. The patcher and polish auditor are told to make surgical edits only, but nothing stops them from doing more.
 - **A Stop hook guards the pipeline.** `hyperresearch run stop-gate` blocks the session from ending while the newest run is mid-pipeline, so Codex cannot quietly answer inline and stop. Codex runs a project's hooks only after you trust them.
+
+### GitHub Copilot CLI
+
+The same pipeline runs on the [GitHub Copilot CLI](https://docs.github.com/copilot/concepts/agents/about-copilot-cli). Copilot uses the Claude Code layout under `.github/`, so the prompts are shared with Claude Code.
+
+```bash
+pip install hyperresearch && hyperresearch install . --target copilot
+copilot          # then: /hyperresearch <question>
+```
+
+This installs the entry skill and the 18 step skills in `.github/skills/`, the subagents as `.github/agents/hyperresearch-*.agent.md`, and a block in `.github/copilot-instructions.md`. Research needs the shell and the network; for `copilot -p` add `--allow-all-tools --allow-all-urls` (or `--yolo` in a throwaway directory).
+
+What is different on Copilot CLI:
+
+- **Agent tools are translated.** Copilot ignores Claude tool names such as `Bash` and `WebSearch`, which would leave every subagent without a shell. The installer rewrites each agent's `tools:` to Copilot's names (`shell`, `read`, `edit`, `web`, `agent`) and drops the `model:` field, so subagents run on the session's model.
+- **No browser lane.** Same as Codex: blocked fetches stay in the escalation queue and are listed for you.
+- **Tool locks are instructions, not enforcement.** Copilot has one `edit` tool that both creates and modifies files, so the patcher and polish auditor are told to edit surgically, and nothing stops them from doing more.
+- **No stop gate or PreToolUse hook yet.** Copilot's hook protocol for blocking a session from ending is not verified, so none is installed. Run `hyperresearch run status -j` before ending a session.
+- **Not in `--target all`**, because it writes under `.github/`.
 
 ### Community ports
 
