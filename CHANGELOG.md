@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- Paper deduplication retains non-Latin letters and digits when comparing titles across providers.
 - `research` skips sources with empty or whitespace-only content so a later run can save the page when text becomes available.
 
 ## [0.13.3] - 2026-11-16
