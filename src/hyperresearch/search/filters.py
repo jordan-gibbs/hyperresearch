@@ -127,9 +127,9 @@ class SearchFilters:
             params.append(self.linked_to)
 
         if self.min_inbound is not None:
+            # Counting per note also gives zero for notes with no matching links.
             clauses.append(
-                f"{table_alias}.id IN (SELECT target_id FROM links WHERE target_id IS NOT NULL "
-                f"GROUP BY target_id HAVING COUNT(*) >= ?)"
+                f"(SELECT COUNT(*) FROM links WHERE target_id = {table_alias}.id) >= ?"
             )
             params.append(self.min_inbound)
 
