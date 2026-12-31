@@ -198,10 +198,7 @@ class BuiltinProvider:
         return result
 
     def search(self, query: str, max_results: int = 5) -> list[WebResult]:
-        raise NotImplementedError(
-            "Builtin provider does not support web search. "
-            "Use your agent's built-in search, then pipe URLs into 'hyperresearch fetch'."
-        )
+        raise NotImplementedError("Builtin provider does not support web search.")
 
     def _get(self, url: str):
         """Download URL through the SSRF gate in :mod:`hyperresearch.web.safe_http`."""
