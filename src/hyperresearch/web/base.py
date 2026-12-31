@@ -274,7 +274,12 @@ def get_provider(
 
         return OutcrawlProvider()
 
+    if name == "apify-social":
+        from hyperresearch.web.apify_social_provider import ApifySocialProvider
+
+        return ApifySocialProvider(settings=settings)
+
     raise ValueError(
         f"Unknown web provider: {name!r}. "
-        "Available: builtin, crawl4ai, exa, tavily, firecrawl, parallel, serply, keenable, specstream, webrouter, sofya, outcrawl"
+        "Available: builtin, crawl4ai, exa, tavily, firecrawl, parallel, serply, keenable, specstream, webrouter, sofya, outcrawl, apify-social"
     )

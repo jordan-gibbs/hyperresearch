@@ -9,6 +9,7 @@
 - **`specstream` web provider.** SpecStream Search API results (ranked sources and result rows, with the answer when a question has one) and page fetch through the Extract API, on one `SPECSTREAM_API_KEY`; opt-in via `[web] provider = "specstream"`, no new dependency.
 - **`sofya` web provider.** Web search that returns page content, plus page and document fetch, through one `SOFYA_API_KEY`; opt-in via `[web] provider = "sofya"`, no new dependency.
 - **`outcrawl` web provider.** Web search with page scrape to Markdown through the same `OUTCRAWL_API_KEY`; opt-in via `[web] provider = "outcrawl"`, no new dependency.
+- **`apify-social` web provider.** Public LinkedIn, X, Instagram and TikTok posts and profile pages read through Apify Actors without a browser login profile; other URLs go to `builtin`. Opt-in via `[web] provider = "apify-social"` or `--provider apify-social`, needs `APIFY_TOKEN`, no new dependency.
 
 ### Fixed
 
