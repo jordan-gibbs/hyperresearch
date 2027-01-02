@@ -124,3 +124,18 @@ def test_html_still_goes_through_html_extraction(fake_get):
     # No raw tags leak into the extracted text.
     assert "<p>" not in result.content
     assert "<b>" not in result.content
+
+
+@pytest.mark.parametrize("prefix", ["", "\n\n", "<!-- cached -->\n"])
+def test_md_url_that_serves_an_html_page_is_extracted(fake_get, prefix):
+    """A GitHub blob URL ends in .md but serves the whole site page as HTML."""
+    url = "https://github.com/jordan-gibbs/hyperresearch/blob/main/README.md"
+    page = (
+        prefix + "<!DOCTYPE html>\n<html><head><title>README</title></head>"
+        "<body><p>Hello <b>world</b></p></body></html>"
+    )
+    fake_get({url: _resp(url, page.encode(), "text/html; charset=utf-8")})
+    result = BuiltinProvider().fetch(url)
+    assert result.title == "README"
+    assert "Hello" in result.content
+    assert "<p>" not in result.content

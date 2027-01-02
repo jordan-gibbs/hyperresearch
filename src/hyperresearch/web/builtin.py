@@ -59,6 +59,13 @@ def _inline_code(text: str) -> str:
     return f"`{text}`"
 
 
+# The start of an HTML document, after any comments or XML declaration.
+_HTML_DOCUMENT_RE = re.compile(
+    r"\ufeff?\s*(?:<!--.*?-->\s*|<\?xml.*?\?>\s*)*<(?:!doctype\s+html|html|head|body)\b",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
 def _plain_text_title(text: str) -> str:
     """First ATX heading of a plain-text/markdown document, or "".
 
@@ -205,11 +212,13 @@ class BuiltinProvider:
         # HTML parser treats the `<pre>` as an unclosed element, swallowing
         # the rest of the file into one fenced code block — the words
         # themselves are dropped and quotes from the file can never verify.
-        # A .md/.txt URL is plain text whatever its content-type claims.
+        # A .md/.txt URL is plain text whatever its content-type claims, unless
+        # the body is an HTML document (github.com/<repo>/blob/main/README.md).
         content_type = resp.headers.get("content-type", "").lower().split(";", 1)[0].strip()
         url_path = urlparse(resp.url).path.lower()
-        if content_type in ("text/plain", "text/markdown") or url_path.endswith(
-            (".md", ".markdown", ".txt")
+        if content_type in ("text/plain", "text/markdown") or (
+            url_path.endswith((".md", ".markdown", ".txt"))
+            and not _HTML_DOCUMENT_RE.match(resp.text)
         ):
             text = resp.text.strip()
             result = WebResult(

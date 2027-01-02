@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from typer.testing import CliRunner
 
 from hyperresearch.cli.lint import app as lint_app
@@ -68,6 +69,29 @@ def test_quote_integrity_passes_for_verbatim_quote_with_inline_code(tmp_vault):
     data = json.loads(out)
     issues = [i for i in data.get("data", {}).get("issues", []) if i.get("rule") == "quote-integrity"]
     assert issues == []
+
+
+@pytest.mark.parametrize("number", ["55", "3.5"])
+def test_quote_integrity_rejects_a_quote_that_starts_inside_a_number(tmp_vault, number):
+    """The raw-body fallback matches whole words and numbers, as FTS does."""
+    import json
+
+    write_note(
+        tmp_vault.notes_dir,
+        "Survey",
+        body=f"# Survey\n\nIn the survey, {number} percent of all `beta` users agree with it.\n",
+        tags=["survey"],
+        note_id="survey",
+    )
+    tmp_vault.auto_sync()
+    (tmp_vault.notes_dir / "final_report.md").write_text(
+        '# Final Report\n\nIt found that "5 percent of all `beta` users agree".\n',
+        encoding="utf-8",
+    )
+    _, out = _run_lint(tmp_vault, rule="quote-integrity")
+    data = json.loads(out)
+    issues = [i for i in data.get("data", {}).get("issues", []) if i.get("rule") == "quote-integrity"]
+    assert len(issues) == 1
 
 
 def test_quote_integrity_still_flags_hallucinated_quote(tmp_vault):

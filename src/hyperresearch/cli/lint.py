@@ -169,7 +169,12 @@ def _check_quote_integrity(vault, conn, report_path, report_text) -> list[dict]:
                     "WHERE n.path NOT GLOB 'research/notes/final_report*.md'"
                 )
             ]
-        if any(_normalise_verbatim(quote) in raw for raw in raw_bodies):
+        # Whole words and numbers only, as in the FTS query: "5 percent of ..."
+        # must not verify against "55 percent of ..." or "3.5 percent of ...".
+        verbatim = re.compile(
+            rf"(?<!\w)(?<!\d[.,]){re.escape(_normalise_verbatim(quote))}(?!\w|[.,]\d)"
+        )
+        if any(verbatim.search(raw) for raw in raw_bodies):
             continue
         issues.append({
             "rule": "quote-integrity",
