@@ -277,3 +277,13 @@ def test_decoded_response_cap_rejects_valid_json_prefix(
         state["gzip"] = compressed
         with pytest.raises(RuntimeError, match="Context"):
             provider.search("query")
+
+
+@pytest.mark.parametrize("description", [None, "", "  "])
+def test_row_without_highlights_or_description_has_no_content(
+    endpoint: tuple[dict[str, Any], httpx.BaseTransport], description: str | None
+) -> None:
+    state, transport = endpoint
+    state["body"] = {"results": [_row(highlights=None, description=description)]}
+    results = ContextProvider(api_key="synthetic-key", transport=transport).search("query")
+    assert results[0].content == ""

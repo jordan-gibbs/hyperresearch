@@ -17,6 +17,9 @@ from hyperresearch.web.base import WebResult
 
 _BASE_URL = "https://api.context.dev/v1/web"
 _MAX_BYTES = 2 * 1024 * 1024
+# Context gives a scrape up to 120 seconds by default, so wait longer than that
+# for the response: a shorter read timeout fails pages the API would return.
+_TIMEOUT = httpx.Timeout(130.0, connect=30.0)
 
 
 def _valid_url(value: Any) -> bool:
@@ -72,7 +75,7 @@ class ContextProvider:
         try:
             with (
                 httpx.Client(
-                    headers=self._headers, timeout=30.0, transport=self._transport
+                    headers=self._headers, timeout=_TIMEOUT, transport=self._transport
                 ) as client,
                 client.stream(
                     "POST", f"{_BASE_URL}/{path}", json=payload, follow_redirects=False
@@ -151,11 +154,12 @@ def _search_results(data: dict[str, Any], max_results: int) -> list[WebResult] |
                 if not isinstance(values, list) or any(not isinstance(p, str) for p in values):
                     return None
                 passages = [p for p in values if p.strip()]
-        content = (
-            "Search Highlights:\n\n" + "\n".join(passages)
-            if passages
-            else "Search description: " + (row.get("description") or "")
-        )
+        description = (row.get("description") or "").strip()
+        content = ""  # Nothing to save: the caller skips results with no content.
+        if passages:
+            content = "Search Highlights:\n\n" + "\n".join(passages)
+        elif description:
+            content = "Search description: " + description
         results.append(WebResult(url=row["url"], title=row["title"], content=content))
     return results[:max_results]
 
