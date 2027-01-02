@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **`olostep` web provider.** Web search that returns page content, plus page scrape to Markdown, through one `OLOSTEP_API_KEY`; opt-in via `[web] provider = "olostep"`, no new dependency.
+
 ## [0.14.0] - 2027-01-02
 
 ### Added

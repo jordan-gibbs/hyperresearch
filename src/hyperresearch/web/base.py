@@ -324,7 +324,12 @@ def get_provider(
 
         return OutcrawlProvider()
 
+    if name == "olostep":
+        from hyperresearch.web.olostep_provider import OlostepProvider
+
+        return OlostepProvider(settings=settings)
+
     raise ValueError(
         f"Unknown web provider: {name!r}. "
-        "Available: builtin, crawl4ai, exa, tavily, firecrawl, parallel, serply, keenable, specstream, webrouter, sofya, outcrawl"
+        "Available: builtin, crawl4ai, exa, tavily, firecrawl, parallel, serply, keenable, specstream, webrouter, sofya, outcrawl, olostep"
     )
