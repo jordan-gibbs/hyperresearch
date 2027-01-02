@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- `search --min-inbound 0` now includes notes without backlinks, both with a text query and when browsing by filter alone.
 - `research` skips sources with empty or whitespace-only content so a later run can save the page when text becomes available.
 
 ## [0.13.3] - 2026-11-16
