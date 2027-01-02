@@ -15,6 +15,7 @@
 - `search --min-inbound 0` now includes notes without backlinks, both with a text query and when browsing by filter alone.
 - Paper deduplication retains non-Latin letters and digits when comparing titles across providers.
 - `research` skips sources with empty or whitespace-only content so a later run can save the page when text becomes available.
+- Login-wall detection matches its signals as whole words and auth paths as whole path segments. Substring matching flagged ordinary pages whose title contained "author", "processor" or "lasso", or whose path began with `/authors/`, so many arXiv and journal pages were dropped or sent to the browser lane. "auth" and "register" no longer count in titles ("Federal Register", "Better Auth"), only in short page content and the URL path.
 
 ## [0.13.3] - 2026-11-16
 
