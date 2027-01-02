@@ -50,6 +50,22 @@ def test_matches_on_title_and_year_when_a_doi_is_missing() -> None:
     assert merged[0].doi == "10.1/x"
 
 
+def test_distinct_titles_with_the_same_latin_prefix_stay_separate() -> None:
+    papers = [
+        paper("openalex", "AI检索", year=2025),
+        paper("crossref", "AI教育", year=2025),
+    ]
+    assert len(merge_papers(papers, PRECEDENCE)) == 2
+
+
+def test_matches_on_non_latin_titles_without_dois() -> None:
+    papers = [
+        paper("openalex", "信息检索", year=2025),
+        paper("crossref", "信息检索。", year=2025),
+    ]
+    assert len(merge_papers(papers, PRECEDENCE)) == 1
+
+
 def test_year_tolerance_of_one_absorbs_online_first_versus_print() -> None:
     papers = [
         paper("openalex", "A Study Of Things", year=2020),

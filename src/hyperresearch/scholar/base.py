@@ -155,7 +155,7 @@ class Paper:
 # ---------------------------------------------------------------------------
 
 _DOI_PREFIX_RE = re.compile(r"^(?:https?://)?(?:dx\.)?doi\.org/", re.IGNORECASE)
-_TITLE_STRIP_RE = re.compile(r"[^a-z0-9]+")
+_TITLE_STRIP_RE = re.compile(r"[\W_]+")
 
 
 def normalize_doi(doi: str | None) -> str | None:
@@ -177,8 +177,8 @@ def title_key(title: str) -> str:
     OpenAlex disagree on whether to decompose them.
     """
     folded = unicodedata.normalize("NFKD", title)
-    ascii_only = "".join(c for c in folded if not unicodedata.combining(c))
-    return _TITLE_STRIP_RE.sub("", ascii_only.lower())
+    unaccented = "".join(c for c in folded if not unicodedata.combining(c))
+    return _TITLE_STRIP_RE.sub("", unaccented.lower())
 
 
 # ---------------------------------------------------------------------------
