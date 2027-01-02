@@ -141,6 +141,17 @@ def test_search_falls_back_to_excerpts(markdown: str | None) -> None:
     assert results[0].content == EXCERPT
 
 
+@pytest.mark.parametrize(
+    "markdown",
+    ["Just a moment... Enable JavaScript and cookies to continue", PDF_BYTES_AS_TEXT],
+    ids=["bot-wall", "pdf-bytes"],
+)
+def test_search_drops_junk_when_there_are_no_excerpts(markdown: str) -> None:
+    results = _provider([_link(markdown_content=markdown, description="")]).search("q")
+
+    assert results[0].content == ""
+
+
 def test_search_without_fetch_content_does_not_ask_for_pages() -> None:
     seen: list[httpx.Request] = []
     link = _link()

@@ -138,7 +138,8 @@ def _to_web_result(link: dict[str, Any]) -> WebResult:
     """Convert an Olostep search link into a hyperresearch WebResult.
 
     `description` holds excerpts of the page. It is the content when the page
-    was not scraped, or came back as a bot wall or undecoded PDF bytes.
+    was not scraped, or came back as a bot wall or undecoded PDF bytes. With no
+    description either, the content is left empty so the caller skips the result.
     """
     description = link.get("description") or ""
     metadata: dict[str, Any] = {}
@@ -152,6 +153,6 @@ def _to_web_result(link: dict[str, Any]) -> WebResult:
         fetched_at=datetime.now(UTC),
         metadata=metadata,
     )
-    if description and result.looks_like_junk() is not None:
+    if result.looks_like_junk() is not None:
         result.content = description
     return result
