@@ -16,11 +16,33 @@ _TEXT_WHITESPACE = "\t\n\r\f\v"
 # provider usage in tests/scripts). Matches VaultConfig defaults.
 DEFAULT_GATES = JunkGates()
 
-# Last path segment names that mean the fetch landed on a sign-in page. Matched
-# as whole segments (optionally followed by an extension or a "-"/"_" suffix)
-# so that "/authors/..." or "/registered-agents" are not mistaken for "/auth".
+# Ordinary title words ("Federal Register", "Better Auth"), so not title signals.
 _TITLE_AMBIGUOUS = frozenset({"auth", "register"})
-_AUTH_PATH = re.compile(r"/(?:login|signin|signup|auth|sso|register)(?=$|[/._-])")
+
+# Path segments that mean the fetch landed on a sign-in page. Matched as whole
+# segments (optionally followed by an extension or a "-"/"_" suffix) so that
+# "/authors/..." or "/registered-agents" are not mistaken for "/auth".
+_AUTH_PATH = re.compile(
+    r"/(?:login|loginform|signin|signup|auth|authwall|authorize|authenticate|sso|register)"
+    r"(?=$|[/._-])"
+)
+
+# Wall phrases the whole-word signals do not cover. Short page content only:
+# a paper title may use them as ordinary words.
+_WALL_PHRASES = (
+    "log into", "authentication required", "authentication is required",
+    "authorization required", "must authenticate", "please authenticate",
+    "401 unauthorized",
+)
+
+# A title that is nothing but a wall message, alone or beside a site name
+# ("Authentication required | Example"). "Authentication required for
+# distributed systems" is a real title and does not match.
+_WALL_TITLE = re.compile(
+    r"(?:^|[-|:\u2013\u2014]\s+)(?:authentication|authorization)(?: is)? required[.!]?"
+    r"(?=\s*$|\s+[-|:\u2013\u2014]\s)"
+    r"|^(?:401\W+)?unauthorized\W*$"
+)
 
 
 def _has_signal(text: str, signals: tuple[str, ...]) -> bool:
@@ -95,7 +117,6 @@ class WebResult:
         login_signals = (
             "sign in", "sign up", "log in", "login", "create account",
             "auth", "register", "sso", "verify your identity",
-            *gates.extra_login_signals,
         )
         title_lower = (self.title or "").lower()
         content_lower = (self.content or "")[: gates.login_sample_chars].lower()
@@ -105,12 +126,22 @@ class WebResult:
         # Register", "Better Auth", "draft-x-auth-02"), and a
         # real redirect to such a page is caught by the path check below.
         title_signals = tuple(s for s in login_signals if s not in _TITLE_AMBIGUOUS)
-        title_match = _has_signal(title_lower, title_signals)
+        # Vault-configured signals stay substrings: they may be word stems, or in
+        # a script that puts no spaces between words.
+        extra_signals = gates.extra_login_signals
+        title_match = (
+            _has_signal(title_lower, title_signals)
+            or bool(_WALL_TITLE.search(title_lower.strip()))
+            or any(s in title_lower for s in extra_signals)
+        )
 
         # Content is mostly login form (very short with login keywords)
         content_match = (
             len(self.content or "") < gates.login_wall_max_chars
-            and _has_signal(content_lower, login_signals)
+            and (
+                _has_signal(content_lower, (*login_signals, *_WALL_PHRASES))
+                or any(s in content_lower for s in extra_signals)
+            )
         )
 
         # URL changed to a login/auth path
