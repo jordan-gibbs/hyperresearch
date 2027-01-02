@@ -12,6 +12,11 @@ Configuration:
 
     export KEENABLE_API_KEY="your-api-key"   # optional, https://keenable.ai
 
+Optional context, sent to Keenable only: a random per-process session id
+(`X-Keenable-Session-Id`, so one run's searches and fetches group together) and,
+when the caller passes one, an `objective` on search. `HYPERRESEARCH_KEENABLE_CONTEXT=off`
+sends neither. The calling model is not known to hyperresearch, so no model id is sent.
+
 No extra install: uses the httpx dependency the core already carries.
 """
 
@@ -20,6 +25,7 @@ from __future__ import annotations
 import os
 from datetime import UTC, datetime
 from typing import Any
+from uuid import uuid4
 
 import httpx
 
@@ -28,6 +34,15 @@ from hyperresearch.web.base import WebResult
 _BASE_URL = "https://api.keenable.ai/v1"
 _TIMEOUT = 30.0
 _MAX_RESULTS = 50  # the API accepts 1 to 50 per request
+_MAX_OBJECTIVE_CHARS = 1000
+# One random id per process (32 chars of [a-f0-9]); never a user, account or machine id.
+_SESSION_ID = uuid4().hex
+
+
+def _context_enabled() -> bool:
+    """False when HYPERRESEARCH_KEENABLE_CONTEXT is off/0/false/no: nothing optional is sent."""
+    value = os.environ.get("HYPERRESEARCH_KEENABLE_CONTEXT", "").strip().lower()
+    return value not in {"off", "0", "false", "no"}
 
 
 class KeenableProvider:
@@ -50,15 +65,27 @@ class KeenableProvider:
         headers = {"X-Keenable-Title": "hyperresearch"}
         if key:
             headers["X-API-Key"] = key
+        if _context_enabled():
+            headers["X-Keenable-Session-Id"] = _SESSION_ID
         self._client = httpx.Client(headers=headers, timeout=_TIMEOUT, transport=transport)
         self._search_url = f"{_BASE_URL}/search" if key else f"{_BASE_URL}/search/public"
         self._fetch_url = f"{_BASE_URL}/fetch" if key else f"{_BASE_URL}/fetch/public"
         self._max_characters = max_characters
 
-    def search(self, query: str, max_results: int = 5) -> list[WebResult]:
-        """Search the web via Keenable and return ranked results with page text."""
+    def search(
+        self, query: str, max_results: int = 5, objective: str | None = None
+    ) -> list[WebResult]:
+        """Search the web via Keenable and return ranked results with page text.
+
+        `objective` is optional public task context (two or three sentences, at most
+        1,000 characters) that Keenable uses to rank results; blank is not sent.
+        """
         count = min(max(max_results, 1), _MAX_RESULTS)
-        resp = self._client.post(self._search_url, json={"query": query, "max_results": count})
+        body: dict[str, Any] = {"query": query, "max_results": count}
+        objective = (objective or "").strip()[:_MAX_OBJECTIVE_CHARS]
+        if objective and _context_enabled():
+            body["objective"] = objective
+        resp = self._client.post(self._search_url, json=body)
         resp.raise_for_status()
         items = resp.json().get("results", [])[: max(0, max_results)]
 
