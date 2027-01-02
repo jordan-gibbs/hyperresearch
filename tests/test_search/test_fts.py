@@ -106,3 +106,14 @@ def test_broken_index_surfaces_instead_of_returning_empty(seeded_vault):
     seeded_vault.db.execute("DROP TABLE IF EXISTS notes_fts")
     with pytest.raises(sqlite3.OperationalError, match="notes_fts"):
         search_fts(seeded_vault.db, "python")
+
+
+@pytest.mark.parametrize("query", ["", "orphan"])
+def test_zero_min_inbound_keeps_notes_without_backlinks(seeded_vault, query):
+    results = search_fts(seeded_vault.db, query, filters=SearchFilters(min_inbound=0))
+    assert "orphan-note" in {row["id"] for row in results}
+
+
+def test_positive_min_inbound_still_requires_backlinks(seeded_vault):
+    results = search_fts(seeded_vault.db, "", filters=SearchFilters(min_inbound=2))
+    assert {row["id"] for row in results} == {"concurrency", "python-async-patterns", "rust-ownership"}

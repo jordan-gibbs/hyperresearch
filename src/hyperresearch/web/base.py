@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Protocol, runtime_checkable
@@ -14,6 +15,44 @@ _TEXT_WHITESPACE = "\t\n\r\f\v"
 # Default thresholds — used when no vault config is in play (e.g. direct
 # provider usage in tests/scripts). Matches VaultConfig defaults.
 DEFAULT_GATES = JunkGates()
+
+# Ordinary title words ("Federal Register", "Better Auth"), so not title signals.
+_TITLE_AMBIGUOUS = frozenset({"auth", "register"})
+
+# Path segments that mean the fetch landed on a sign-in page. Matched as whole
+# segments (optionally followed by an extension or a "-"/"_" suffix) so that
+# "/authors/..." or "/registered-agents" are not mistaken for "/auth".
+_AUTH_PATH = re.compile(
+    r"/(?:login|loginform|signin|signup|auth|authwall|authorize|authenticate|sso|register)"
+    r"(?=$|[/._-])"
+)
+
+# Wall phrases the whole-word signals do not cover. Short page content only:
+# a paper title may use them as ordinary words.
+_WALL_PHRASES = (
+    "log into", "authentication required", "authentication is required",
+    "authorization required", "must authenticate", "please authenticate",
+    "401 unauthorized",
+)
+
+# A title that is nothing but a wall message, alone or beside a site name
+# ("Authentication required | Example"). "Authentication required for
+# distributed systems" is a real title and does not match.
+_WALL_TITLE = re.compile(
+    r"(?:^|[-|:\u2013\u2014]\s+)(?:authentication|authorization)(?: is)? required[.!]?"
+    r"(?=\s*$|\s+[-|:\u2013\u2014]\s)"
+    r"|^(?:401\W+)?unauthorized\W*$"
+)
+
+
+def _has_signal(text: str, signals: tuple[str, ...]) -> bool:
+    """True if any signal appears in `text` as a whole word or phrase.
+
+    Plain substring matching made short signals fire inside ordinary words:
+    "auth" in "author", "sso" in "processor" or "lasso", "register" in
+    "unregistered". That flagged many arXiv and journal pages as login walls.
+    """
+    return any(re.search(rf"(?<!\w){re.escape(s)}(?!\w)", text) for s in signals)
 
 
 def is_binary_garbage_char(c: str) -> bool:
@@ -78,26 +117,37 @@ class WebResult:
         login_signals = (
             "sign in", "sign up", "log in", "login", "create account",
             "auth", "register", "sso", "verify your identity",
-            *gates.extra_login_signals,
         )
         title_lower = (self.title or "").lower()
         content_lower = (self.content or "")[: gates.login_sample_chars].lower()
 
-        # Title contains login language
-        title_match = any(s in title_lower for s in login_signals)
+        # Title contains login language. "auth" and "register" are left out of
+        # the title check: real titles use them as ordinary words ("Federal
+        # Register", "Better Auth", "draft-x-auth-02"), and a
+        # real redirect to such a page is caught by the path check below.
+        title_signals = tuple(s for s in login_signals if s not in _TITLE_AMBIGUOUS)
+        # Vault-configured signals stay substrings: they may be word stems, or in
+        # a script that puts no spaces between words.
+        extra_signals = gates.extra_login_signals
+        title_match = (
+            _has_signal(title_lower, title_signals)
+            or bool(_WALL_TITLE.search(title_lower.strip()))
+            or any(s in title_lower for s in extra_signals)
+        )
 
         # Content is mostly login form (very short with login keywords)
         content_match = (
             len(self.content or "") < gates.login_wall_max_chars
-            and any(s in content_lower for s in login_signals)
+            and (
+                _has_signal(content_lower, (*login_signals, *_WALL_PHRASES))
+                or any(s in content_lower for s in extra_signals)
+            )
         )
 
         # URL changed to a login/auth path
         from urllib.parse import urlparse
 
-        result_path = urlparse(self.url).path.lower()
-        auth_paths = ("/login", "/signin", "/signup", "/auth", "/sso", "/register")
-        url_redirected = any(p in result_path for p in auth_paths)
+        url_redirected = bool(_AUTH_PATH.search(urlparse(self.url).path.lower()))
 
         return title_match or content_match or url_redirected
 

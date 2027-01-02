@@ -4,16 +4,27 @@
 
 ### Added
 
-- Optional WebRouter provider for keyless web search with fallback and extraction of a selected page. Install with `pip install "hyperresearch[webrouter]"`.
-- **`firecrawl` web provider.** Web search whose results carry page Markdown, and page fetch as Markdown, through `FIRECRAWL_API_KEY`; opt-in via `[web] provider = "firecrawl"` and `pip install "hyperresearch[firecrawl]"`. A key is required.
-- **`specstream` web provider.** SpecStream Search API results (ranked sources and result rows, with the answer when a question has one) and page fetch through the Extract API, on one `SPECSTREAM_API_KEY`; opt-in via `[web] provider = "specstream"`, no new dependency.
-- **`sofya` web provider.** Web search that returns page content, plus page and document fetch, through one `SOFYA_API_KEY`; opt-in via `[web] provider = "sofya"`, no new dependency.
-- **`outcrawl` web provider.** Web search with page scrape to Markdown through the same `OUTCRAWL_API_KEY`; opt-in via `[web] provider = "outcrawl"`, no new dependency.
 - **`olostep` web provider.** Web search that returns page content, plus page scrape to Markdown, through one `OLOSTEP_API_KEY`; opt-in via `[web] provider = "olostep"`, no new dependency.
+
+## [0.14.0] - 2027-01-02
+
+### Added
+
+- Optional WebRouter provider for keyless web search with fallback and extraction of a selected page. Install with `pip install "hyperresearch[webrouter]"`. (#221, from @yogev-nimble)
+- **`firecrawl` web provider.** Web search whose results carry page Markdown, and page fetch as Markdown, through `FIRECRAWL_API_KEY`; opt-in via `[web] provider = "firecrawl"` and `pip install "hyperresearch[firecrawl]"`. A key is required. (#198, from @JuampiHernandez)
+- **`specstream` web provider.** SpecStream Search API results (ranked sources and result rows, with the answer when a question has one) and page fetch through the Extract API, on one `SPECSTREAM_API_KEY`; opt-in via `[web] provider = "specstream"`, no new dependency. (#196, from @Specstreamai)
+- **`sofya` web provider.** Web search that returns page content, plus page and document fetch, through one `SOFYA_API_KEY`; opt-in via `[web] provider = "sofya"`, no new dependency. (#191, from @yusufgurdogan)
+- **`outcrawl` web provider.** Web search with page scrape to Markdown through the same `OUTCRAWL_API_KEY`; opt-in via `[web] provider = "outcrawl"`, no new dependency. (#189, from @heydryft)
 
 ### Fixed
 
-- `research` skips sources with empty or whitespace-only content so a later run can save the page when text becomes available.
+- `search --min-inbound 0` now includes notes without backlinks, both with a text query and when browsing by filter alone. (#236, from @jackiectl2)
+- Paper deduplication retains non-Latin letters and digits when comparing titles across providers. (#234, from @leo-chen-ai)
+- `research` skips sources with empty or whitespace-only content so a later run can save the page when text becomes available. (#220, from @yogev-nimble)
+- Login-wall detection matches its signals as whole words and auth paths as whole path segments. Substring matching flagged ordinary pages whose title contained "author", "processor" or "lasso", or whose path began with `/authors/`, so many arXiv and journal pages were dropped or sent to the browser lane. "auth" and "register" no longer count in titles ("Federal Register", "Better Auth"), only in short page content and the URL path. (#222, from @efinkelman)
+- `sync` indexes the final report. `research/notes/final_report_<vault_tag>.md` has no frontmatter by design, so sync skipped it as scratch and the finished report never showed up in `search`, `note show` or `status`. Its id, title, summary and `final-report` tag are now derived from the file, which is never rewritten. (#154, from @fduple)
+- The fetcher agent no longer has a lead quota. Its prompt required at least 3 leads from any fetcher that processed 5 or more URLs, which pushed models to pad the list with weak or invented ones. It still chases the primary sources its sources cite, and says so when there are none. Re-run `hyperresearch install` to update installed agents. (#226, reported by @askgauravarya)
+- `research` with a provider that cannot search now prints commands that work: fetch each URL, or retry with `--provider NAME`. The old hint said to pipe URLs into `fetch`, which fails. (#244, from @georgeatparallel)
 
 ## [0.13.3] - 2026-11-16
 
