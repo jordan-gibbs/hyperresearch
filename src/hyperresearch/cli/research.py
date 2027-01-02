@@ -63,20 +63,17 @@ def research(
     try:
         search_results = prov.search(topic, max_results=max_results)
     except NotImplementedError:
+        hint = (
+            "Use your agent's search, then run 'hyperresearch fetch URL' for each URL.\n"
+            "Or choose a search provider from the README for this run only and retry with\n"
+            "'hyperresearch research \"TOPIC\" --provider NAME'.\n"
+            "See https://github.com/jordan-gibbs/hyperresearch#web-providers"
+        )
         if json_output:
-            output(
-                error(
-                    f"Provider '{prov.name}' does not support web search. "
-                    "Use your agent's built-in search, then pipe URLs into 'hyperresearch fetch'.",
-                    "NO_SEARCH",
-                ),
-                json_mode=True,
-            )
+            message = f"Provider '{prov.name}' does not support web search. {hint}"
+            output(error(message, "NO_SEARCH"), json_mode=True)
         else:
-            console.print(
-                f"[red]Provider '{prov.name}' cannot search.[/] "
-                "Use your agent's built-in search, then pipe URLs into 'hyperresearch fetch'."
-            )
+            console.print(f"[red]Provider '{prov.name}' cannot search.[/]\n{hint}")
         raise typer.Exit(1)
 
     if not search_results:

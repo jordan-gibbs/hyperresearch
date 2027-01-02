@@ -48,6 +48,26 @@ def _use_provider(monkeypatch, results) -> list[dict]:
     return calls
 
 
+@pytest.mark.parametrize("json_output", [False, True])
+def test_research_without_search_shows_both_recovery_commands(vault_dir, monkeypatch, json_output):
+    monkeypatch.chdir(vault_dir)
+    args = ["research", "some topic"]
+    if json_output:
+        args.append("--json")
+
+    result = runner.invoke(app, args)
+    assert result.exit_code == 1
+    if json_output:
+        envelope = json.loads(result.output)
+        assert envelope["error_code"] == "NO_SEARCH"
+        message = envelope["error"]
+    else:
+        message = " ".join(result.output.split())
+    assert "hyperresearch fetch URL" in message
+    assert 'hyperresearch research "TOPIC" --provider NAME' in message
+    assert "https://github.com/jordan-gibbs/hyperresearch#web-providers" in message
+
+
 def test_research_all_results_skipped_does_not_crash(vault_dir: Path, monkeypatch):
     """Every search result filtered out (here: login walls) used to hit
     created_notes[-1] and raise IndexError in the human-readable summary."""
