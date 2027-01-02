@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- `search --min-inbound 0` now includes notes without backlinks, both with a text query and when browsing by filter alone.
 - Paper deduplication retains non-Latin letters and digits when comparing titles across providers.
 - `research` skips sources with empty or whitespace-only content so a later run can save the page when text becomes available.
 
