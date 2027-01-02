@@ -587,9 +587,6 @@ class Crawl4AIProvider:
         return web_results
 
     def search(self, query: str, max_results: int = 5) -> list[WebResult]:
-        raise NotImplementedError(
-            "crawl4ai does not support web search. "
-            "Use your agent's built-in search, then pipe URLs into 'hyperresearch fetch'."
-        )
+        raise NotImplementedError("crawl4ai does not support web search.")
 
 

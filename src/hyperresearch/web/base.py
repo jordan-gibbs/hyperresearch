@@ -314,7 +314,17 @@ def get_provider(
 
         return SpecStreamProvider()
 
+    if name == "sofya":
+        from hyperresearch.web.sofya_provider import SofyaProvider
+
+        return SofyaProvider()
+
+    if name == "outcrawl":
+        from hyperresearch.web.outcrawl_provider import OutcrawlProvider
+
+        return OutcrawlProvider()
+
     raise ValueError(
         f"Unknown web provider: {name!r}. "
-        "Available: builtin, crawl4ai, exa, tavily, firecrawl, parallel, serply, keenable, specstream, webrouter"
+        "Available: builtin, crawl4ai, exa, tavily, firecrawl, parallel, serply, keenable, specstream, webrouter, sofya, outcrawl"
     )

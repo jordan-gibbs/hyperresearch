@@ -7,11 +7,14 @@
 - Optional WebRouter provider for keyless web search with fallback and extraction of a selected page. Install with `pip install "hyperresearch[webrouter]"`.
 - **`firecrawl` web provider.** Web search whose results carry page Markdown, and page fetch as Markdown, through `FIRECRAWL_API_KEY`; opt-in via `[web] provider = "firecrawl"` and `pip install "hyperresearch[firecrawl]"`. A key is required.
 - **`specstream` web provider.** SpecStream Search API results (ranked sources and result rows, with the answer when a question has one) and page fetch through the Extract API, on one `SPECSTREAM_API_KEY`; opt-in via `[web] provider = "specstream"`, no new dependency.
+- **`sofya` web provider.** Web search that returns page content, plus page and document fetch, through one `SOFYA_API_KEY`; opt-in via `[web] provider = "sofya"`, no new dependency.
+- **`outcrawl` web provider.** Web search with page scrape to Markdown through the same `OUTCRAWL_API_KEY`; opt-in via `[web] provider = "outcrawl"`, no new dependency.
 
 ### Fixed
 
-- Login-wall detection now matches its signals as whole words and auth paths as whole path segments. Substring matching flagged ordinary pages whose title contained "author", "processor" or "lasso", or whose path began with `/authors/`, as login walls; "auth" and "register" no longer count in titles at all ("Federal Register", "Better Auth"), only in short page content and the URL path, so many arXiv and journal pages were dropped or sent to the browser lane.
+- `search --min-inbound 0` now includes notes without backlinks, both with a text query and when browsing by filter alone.
 - `research` skips sources with empty or whitespace-only content so a later run can save the page when text becomes available.
+- Login-wall detection matches its signals as whole words and auth paths as whole path segments. Substring matching flagged ordinary pages whose title contained "author", "processor" or "lasso", or whose path began with `/authors/`, so many arXiv and journal pages were dropped or sent to the browser lane. "auth" and "register" no longer count in titles ("Federal Register", "Better Auth"), only in short page content and the URL path.
 
 ## [0.13.3] - 2026-11-16
 
